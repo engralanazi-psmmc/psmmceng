@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0A2540">
+<title>PSMMC · نظام طلبات الفحص والاعتماد</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body,#root{height:100%;width:100%}
+  body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:#EEF2F7;overflow-x:hidden}
+  input,textarea,select,button{font-family:inherit}
+  ::-webkit-scrollbar{width:4px;height:4px}
+  ::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:4px}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .fade-up{animation:fadeUp .28s ease}
+  @media print{.no-print{display:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useRef,useEffect,useCallback}=React;
+
+// ── TRANSLATIONS ──────────────────────────────────────────────────────────────
+const T={
+  ar:{
+    dir:"rtl",lang:"ar",
+    appTitle:"نظام طلبات الفحص والاعتماد",appSub:"مدينة الأمير سلطان الطبية العسكرية",
+    ministry:"وزارة الدفاع · المملكة العربية السعودية",
+    login:"تسجيل الدخول",logout:"تسجيل الخروج",
+    username:"اسم المستخدم",password:"كلمة المرور",
+    loginBtn:"دخول",loginError:"اسم المستخدم أو كلمة المرور غير صحيحة",
+    newRFI:"طلب جديد",rfiList:"قائمة الطلبات",
+    userMgmt:"إدارة المستخدمين",dashboard:"لوحة التحكم",
+    projectNo:"رقم المشروع",projectName:"اسم المشروع",
+    contractor:"المقاول",date:"التاريخ",
+    quantity:"الكمية الممثلة",location:"الموقع التفصيلي",
+    checkDate:"تاريخ الفحص المطلوب",checkTime:"وقت الفحص",
+    discipline:"التخصص",requestType:"نوع الطلب",
+    workDesc:"وصف العمل المراد فحصه",refSpec:"المرجع / المواصفات",
+    initiatedBy:"اسم مقدم الطلب",submit:"إرسال للاعتماد",
+    clear:"مسح",back:"رجوع",view:"عرض",approve:"اعتماد",
+    approveAction:"اتخاذ القرار",decision:"القرار",
+    approvedStatus:"معتمد",approvedNoted:"معتمد بملاحظات",
+    rejected:"مرفوض",pending:"قيد المراجعة",draft:"مسودة",
+    notes:"الملاحظات",notesRequired:"الملاحظات (مطلوبة)",
+    confirm:"تأكيد",cancel:"إلغاء",
+    signature:"التوقيع الإلكتروني",clearSig:"مسح التوقيع",sigRequired:"التوقيع مطلوب",
+    printRFI:"طباعة النموذج",printTip:"متاح بعد الاعتماد النهائي",
+    approvalFlow:"مسار الاعتماد",
+    supervisingEng:"المهندس المشرف",projManager:"مدير المشروع",headProjects:"رئيس قسم المشاريع",
+    totalRFIs:"إجمالي الطلبات",pendingApproval:"بانتظار موافقتك",
+    approved:"معتمد",rejectedStat:"مرفوض",ewdRemarks:"ملاحظات EWD",
+    disciplines:{Architectural:"معماري",Civil:"مدني",Structural:"إنشائي",Electrical:"كهربائي",Mechanical:"ميكانيكي",Survey:"مساحة",Material:"مواد",Others:"أخرى"},
+    reqTypes:{Inspection:"فحص","Re-Inspection":"إعادة فحص",Test:"اختبار","Re-Test":"إعادة اختبار",Others:"أخرى"},
+    required:"مطلوب",allStatus:"الكل",
+    addUser:"إضافة مستخدم",editUser:"تعديل",deleteUser:"حذف",
+    jobTitle:"المسمى الوظيفي",editUserTitle:"تعديل بيانات المستخدم",
+    userUpdated:"تم تحديث البيانات بنجاح",confirmDelete:"تأكيد حذف المستخدم؟",
+    role:"الدور",userAdded:"تم إضافة المستخدم",userDeleted:"تم حذف المستخدم",
+    rfiNo:"رقم RFI",status:"الحالة",action:"الإجراء",
+    waitingFor:"في انتظار",signHere:"وقّع هنا",noRFIs:"لا توجد طلبات",
+    sentSuccess:"تم إرسال الطلب بنجاح",decisionSaved:"تم حفظ القرار",
+    approvalLog:"سجل الاعتمادات",approvalLogSub:"متابعة سير المشروع والاعتمادات",
+    filterAll:"الكل",filterApproved:"معتمد",filterNoted:"معتمد بملاحظات",filterRejected:"مرفوض",filterPending:"قيد الإجراء",
+    days:"يوم",hours:"ساعة",
+    exportCSV:"تصدير CSV",printLog:"طباعة السجل",
+    totalApprovals:"إجمالي الطلبات",fullyApproved:"مكتملة الاعتماد",
+    inProgress:"جارية",approvalRate:"نسبة الاعتماد",
+    searchPlaceholder:"بحث برقم RFI أو المشروع أو المقاول...",
+    detailsBtn:"تفاصيل",
+    supervisDecision:"قرار المشرف",managerDecision:"قرار المدير",headDecision:"قرار الرئيس",
+    withNotes:"بملاحظات",showPass:"إظهار",hidePass:"إخفاء",
+    attachments:"المرفقات",addAttachment:"إضافة مرفق",
+    attachmentHint:"PDF، صور، مستندات (حد أقصى 5 ملفات · 5MB لكل ملف)",
+    noAttachments:"لا توجد مرفقات",downloadAttachment:"تحميل",
+    deleteRFI:"حذف الطلب",confirmDeleteRFI:"تأكيد حذف الطلب",
+    confirmDeleteRFIMsg:"سيتم حذف هذا الطلب نهائياً ولا يمكن التراجع عن هذا الإجراء",
+    rfiDeleted:"تم حذف الطلب بنجاح",fileTooLarge:"حجم الملف كبير جداً (الحد 5MB)",maxFiles:"الحد الأقصى 5 مرفقات",
+    editRFI:"تعديل الطلب",editRFITitle:"تعديل بيانات الطلب",rfiUpdated:"تم تحديث الطلب بنجاح",
+    editOnlyBeforeApproval:"التعديل متاح فقط قبل مراجعة المهندس المشرف",
+  },
+  en:{
+    dir:"ltr",lang:"en",
+    appTitle:"RFI Management System",appSub:"Prince Sultan Military Medical City",
+    ministry:"Ministry of Defense · Kingdom of Saudi Arabia",
+    login:"Login",logout:"Logout",username:"Username",password:"Password",
+    loginBtn:"Sign In",loginError:"Invalid username or password",
+    newRFI:"New RFI",rfiList:"RFI List",userMgmt:"User Management",dashboard:"Dashboard",
+    projectNo:"Project No.",projectName:"Project Name",contractor:"Contractor",date:"Date",
+    quantity:"Quantity Represented",location:"Detailed Location",
+    checkDate:"Checking Required on",checkTime:"Time",
+    discipline:"Discipline",requestType:"Request Type",
+    workDesc:"Item of RFI",refSpec:"Ref. Spec.",
+    initiatedBy:"Initiated By",submit:"Submit for Approval",
+    clear:"Clear",back:"Back",view:"View",approve:"Review",
+    approveAction:"Make Decision",decision:"Decision",
+    approvedStatus:"Approved",approvedNoted:"Approved as Noted",
+    rejected:"Not Approved",pending:"Pending",draft:"Draft",
+    notes:"Notes",notesRequired:"Notes (Required)",
+    confirm:"Confirm",cancel:"Cancel",
+    signature:"Electronic Signature",clearSig:"Clear",sigRequired:"Signature required",
+    printRFI:"Print RFI Form",printTip:"Available after final approval",
+    approvalFlow:"Approval Flow",
+    supervisingEng:"Supervising Engineer",projManager:"Projects Manager",headProjects:"Head of Projects",
+    totalRFIs:"Total RFIs",pendingApproval:"Awaiting Your Action",
+    approved:"Approved",rejectedStat:"Rejected",ewdRemarks:"EWD Remarks",
+    disciplines:{Architectural:"Architectural",Civil:"Civil",Structural:"Structural",Electrical:"Electrical",Mechanical:"Mechanical",Survey:"Survey",Material:"Material",Others:"Others"},
+    reqTypes:{Inspection:"Inspection","Re-Inspection":"Re-Inspection",Test:"Test","Re-Test":"Re-Test",Others:"Others"},
+    required:"Required",allStatus:"All",
+    addUser:"Add User",editUser:"Edit",deleteUser:"Delete",
+    jobTitle:"Job Title",editUserTitle:"Edit User",
+    userUpdated:"User updated successfully",confirmDelete:"Confirm delete user?",
+    role:"Role",userAdded:"User added",userDeleted:"User deleted",
+    rfiNo:"RFI No.",status:"Status",action:"Action",
+    waitingFor:"Waiting for",signHere:"Sign here",noRFIs:"No RFIs found",
+    sentSuccess:"RFI submitted successfully",decisionSaved:"Decision saved",
+    approvalLog:"Approval Log",approvalLogSub:"Project Progress & Approval Tracking",
+    filterAll:"All",filterApproved:"Approved",filterNoted:"Approved as Noted",filterRejected:"Rejected",filterPending:"In Progress",
+    days:"d",hours:"h",
+    exportCSV:"Export CSV",printLog:"Print Log",
+    totalApprovals:"Total RFIs",fullyApproved:"Fully Approved",
+    inProgress:"In Progress",approvalRate:"Approval Rate",
+    searchPlaceholder:"Search by RFI, project or contractor...",
+    detailsBtn:"Details",
+    supervisDecision:"Supervisor",managerDecision:"Manager",headDecision:"Head",
+    withNotes:"w/ Notes",showPass:"Show",hidePass:"Hide",
+    attachments:"Attachments",addAttachment:"Add Attachment",
+    attachmentHint:"PDF, images, documents (max 5 files · 5MB each)",
+    noAttachments:"No attachments",downloadAttachment:"Download",
+    deleteRFI:"Delete RFI",confirmDeleteRFI:"Confirm Delete RFI",
+    confirmDeleteRFIMsg:"This RFI will be permanently deleted and cannot be recovered",
+    rfiDeleted:"RFI deleted successfully",fileTooLarge:"File too large (max 5MB)",maxFiles:"Maximum 5 attachments allowed",
+    editRFI:"Edit RFI",editRFITitle:"Edit RFI Details",rfiUpdated:"RFI updated successfully",
+    editOnlyBeforeApproval:"Editing allowed only before supervising engineer review",
+  }
+};
+
+// ── CONSTANTS ─────────────────────────────────────────────────────────────────
+const ROLES={CONTRACTOR:"contractor",SUPERVISING:"supervising",MANAGER:"manager",HEAD:"head"};
+const DISCIPLINES=["Architectural","Civil","Structural","Electrical","Mechanical","Survey","Material","Others"];
+const REQ_TYPES=["Inspection","Re-Inspection","Test","Re-Test","Others"];
+const STATUS={
+  draft:{color:"#6B7280",bg:"#F3F4F6",dot:"#9CA3AF"},
+  pending_supervising:{color:"#B45309",bg:"#FEF3C7",dot:"#F59E0B"},
+  pending_manager:{color:"#1D4ED8",bg:"#DBEAFE",dot:"#3B82F6"},
+  pending_head:{color:"#6D28D9",bg:"#EDE9FE",dot:"#8B5CF6"},
+  approved:{color:"#065F46",bg:"#D1FAE5",dot:"#10B981"},
+  approved_noted:{color:"#92400E",bg:"#FEF3C7",dot:"#F59E0B"},
+  rejected:{color:"#991B1B",bg:"#FEE2E2",dot:"#EF4444"},
+};
+
+// ── STORAGE KEY ───────────────────────────────────────────────────────────────
+const SK_USERS="psmmc_users";
+const SK_RFIS="psmmc_rfis";
+const SK_LANG="psmmc_lang";
+
+const INIT_USERS=[
+  {id:"u1",username:"admin",password:"Admin@1234",role:ROLES.HEAD,name:"م. فيصل العمري",nameEn:"Eng. Faisal Al-Omari",jobTitle:"رئيس قسم المشاريع",active:true},
+  {id:"u2",username:"manager1",password:"Manager@123",role:ROLES.MANAGER,name:"م. سعد الشهراني",nameEn:"Eng. Saad Al-Shahrani",jobTitle:"مدير المشاريع",active:true},
+  {id:"u3",username:"super1",password:"Super@123",role:ROLES.SUPERVISING,name:"م. خالد الدوسري",nameEn:"Eng. Khalid Al-Dosari",jobTitle:"مهندس مشرف",active:true},
+  {id:"u4",username:"cont1",password:"Cont@123",role:ROLES.CONTRACTOR,name:"شركة الإنشاءات المتحدة",nameEn:"United Construction Co.",jobTitle:"مقاول رئيسي",active:true},
+];
+const INIT_RFIS=[
+  {id:"RFI-001",rfiNo:"RFI-001",projectNo:"PSMMC-2024-047",projectName:"توسعة مبنى الطوارئ - المرحلة الثالثة",
+   contractor:"شركة الإنشاءات المتحدة",contractorId:"u4",date:"2024-06-10",quantity:"150 م²",
+   location:"الطابق الثالث - الجناح الشرقي",checkDate:"2024-06-12",checkTime:"10:00",
+   disciplines:["Mechanical"],requestTypes:["Inspection"],
+   workDescription:"الفحص على أعمال تمديدات أنابيب الإطفاء - نظام Novec 1230 في غرف الكهرباء والميكانيكا",
+   refSpec:"NFPA 2001",initiatedBy:"م. أحمد الشهراني",
+   status:"pending_supervising",approvals:{},createdAt:"2024-06-10T08:30:00"},
+];
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const uid=()=>Math.random().toString(36).slice(2,10);
+const isoNow=()=>new Date().toISOString();
+const fmtDate=(iso,lang="ar")=>iso?new Date(iso).toLocaleDateString(lang==="ar"?"ar-SA":"en-GB"):"—";
+const getApproverName=(a,lang)=>!a?"":lang==="en"?(a.byNameEn||a.byName||""):(a.byName||"");
+const ls=(k,def)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch{return def;}};
+const lss=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+
+// ── SIGNATURE CANVAS ──────────────────────────────────────────────────────────
+function SigCanvas({onSave,onClear,t}){
+  const ref=useRef(null);
+  const drawing=useRef(false);
+  const last=useRef({x:0,y:0});
+  const [has,setHas]=useState(false);
+  const pos=(e,c)=>{const r=c.getBoundingClientRect();const s=e.touches?e.touches[0]:e;return{x:(s.clientX-r.left)*(c.width/r.width),y:(s.clientY-r.top)*(c.height/r.height)};};
+  const start=(e)=>{e.preventDefault();drawing.current=true;const p=pos(e,ref.current);last.current=p;const ctx=ref.current.getContext("2d");ctx.beginPath();ctx.arc(p.x,p.y,1.2,0,Math.PI*2);ctx.fillStyle="#0A2540";ctx.fill();setHas(true);};
+  const move=(e)=>{e.preventDefault();if(!drawing.current)return;const c=ref.current;const ctx=c.getContext("2d");const p=pos(e,c);ctx.beginPath();ctx.moveTo(last.current.x,last.current.y);ctx.lineTo(p.x,p.y);ctx.strokeStyle="#0A2540";ctx.lineWidth=2.2;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();last.current=p;};
+  const end=()=>{drawing.current=false;if(has&&ref.current)onSave(ref.current.toDataURL());};
+  const clear=()=>{ref.current.getContext("2d").clearRect(0,0,ref.current.width,ref.current.height);setHas(false);onClear();};
+  return(
+    <div>
+      <canvas ref={ref} width={400} height={120}
+        onMouseDown={start} onMouseMove={move} onMouseUp={end} onMouseLeave={end}
+        onTouchStart={start} onTouchMove={move} onTouchEnd={end}
+        style={{width:"100%",height:120,border:"1.5px dashed #94A3B8",borderRadius:10,background:"#F8FAFC",cursor:"crosshair",touchAction:"none",display:"block"}}/>
+      <div style={{display:"flex",justifyContent:"space-between",marginTop:5}}>
+        <span style={{fontSize:11,color:"#94A3B8"}}>{t.signHere}</span>
+        <button type="button" onClick={clear} style={{fontSize:11,color:"#EF4444",background:"none",border:"none",cursor:"pointer",fontWeight:600}}>{t.clearSig}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── BADGE ─────────────────────────────────────────────────────────────────────
+function Badge({status,t}){
+  const cfg=STATUS[status]||STATUS.draft;
+  const lbl={draft:t.draft,pending_supervising:`${t.waitingFor} ${t.supervisingEng}`,pending_manager:`${t.waitingFor} ${t.projManager}`,pending_head:`${t.waitingFor} ${t.headProjects}`,approved:t.approvedStatus,approved_noted:t.approvedNoted,rejected:t.rejected};
+  return <span style={{background:cfg.bg,color:cfg.color,padding:"3px 9px",borderRadius:20,fontSize:10,fontWeight:700,whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:5}}><span style={{width:6,height:6,borderRadius:"50%",background:cfg.dot,flexShrink:0}}></span>{lbl[status]||status}</span>;
+}
+
+// ── SECTION CARD ──────────────────────────────────────────────────────────────
+function SC({title,children}){
+  return(
+    <div style={{background:"#fff",borderRadius:14,marginBottom:12,overflow:"hidden",boxShadow:"0 2px 8px rgba(0,0,0,0.05)"}}>
+      <div style={{background:"#F0F4F8",padding:"10px 16px",borderBottom:"1px solid #E2E8F0"}}>
+        <span style={{fontSize:12,fontWeight:800,color:"#0A2540"}}>{title}</span>
+      </div>
+      <div style={{padding:"12px 16px"}}>{children}</div>
+    </div>
+  );
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+function Toast({msg,type}){
+  return <div style={{position:"fixed",bottom:90,left:"50%",transform:"translateX(-50%)",background:type==="success"?"#065F46":"#991B1B",color:"#fff",padding:"12px 24px",borderRadius:12,fontSize:13,fontWeight:700,zIndex:500,boxShadow:"0 6px 24px rgba(0,0,0,0.2)",whiteSpace:"nowrap",animation:"fadeUp .3s ease"}}>{type==="success"?"✓ ":"✗ "}{msg}</div>;
+}
+
+// ── PRINT RFI ─────────────────────────────────────────────────────────────────
+function doPrintRFI(rfi,t){
+  const ap=rfi.approvals||{};
+  const html=`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>RFI - ${rfi.rfiNo}</title>
+  <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;color:#111;padding:20px}
+  .hdr{text-align:center;border-bottom:3px double #0A2540;padding-bottom:12px;margin-bottom:12px}
+  .hdr h1{font-size:14px;color:#0A2540;font-weight:900}.hdr h2{font-size:12px;color:#C4A832;margin:3px 0}
+  .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:10px;font-weight:700;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7}
+  table.info{width:100%;border-collapse:collapse;margin-bottom:12px}
+  table.info td{padding:5px 8px;border:1px solid #D1D5DB;font-size:10px;vertical-align:top}
+  table.info td.l{background:#F0F4F8;font-weight:700;width:22%;color:#374151}
+  .sec{background:#0A2540;color:#fff;padding:5px 10px;font-size:10px;font-weight:700;margin:10px 0 5px;border-radius:3px}
+  .dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:8px}
+  .di{border:1px solid #E2E8F0;border-radius:3px;padding:4px 6px;font-size:9px;text-align:center}
+  .di.on{background:#0A2540;color:#fff;border-color:#0A2540}
+  .wbox{border:1px solid #D1D5DB;border-radius:5px;padding:8px;min-height:50px;font-size:10px;line-height:1.7;margin-bottom:8px}
+  .agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .ac{border:1.5px solid #D1D5DB;border-radius:7px;padding:8px;text-align:center}
+  .ac.ok{border-color:#10B981;background:#F0FDF4}.ac.warn{border-color:#F59E0B;background:#FFFBEB}.ac.fail{border-color:#EF4444;background:#FEF2F2}
+  .ac h4{font-size:9px;color:#374151;margin-bottom:5px;font-weight:700}
+  .ac .dec{font-size:9px;font-weight:900;margin:3px 0}
+  .si{max-width:120px;max-height:50px;display:block;margin:3px auto}
+  .stamp{border:3px double #065F46;border-radius:50%;width:80px;height:80px;display:flex;align-items:center;justify-content:center;margin:auto;text-align:center;color:#065F46;font-weight:900;font-size:8px;line-height:1.4}
+  .foot{border-top:2px solid #0A2540;margin-top:14px;padding-top:6px;display:flex;justify-content:space-between;font-size:9px;color:#666}
+  @media print{body{padding:8px}}</style></head><body>
+  <div class="hdr"><h1>مدينة الأمير سلطان الطبية العسكرية</h1><h2>PRINCE SULTAN MILITARY MEDICAL CITY</h2>
+  <p style="font-size:9px;color:#555;margin:2px 0">وزارة الدفاع · المملكة العربية السعودية · قسم الهندسة والأعمال</p>
+  <div style="margin-top:8px"><span class="badge">✓ ${rfi.status==="approved"?"معتمد":rfi.status==="approved_noted"?"معتمد بملاحظات":"مرفوض"}</span></div></div>
+  <div style="text-align:center;font-size:14px;font-weight:900;color:#0A2540;margin-bottom:10px">طلب فحص واعتماد · REQUEST FOR INSPECTION / APPROVAL</div>
+  <table class="info">
+    <tr><td class="l">رقم المشروع</td><td>${rfi.projectNo||"—"}</td><td class="l">اسم المشروع</td><td>${rfi.projectName||"—"}</td></tr>
+    <tr><td class="l">المقاول</td><td>${rfi.contractor||"—"}</td><td class="l">التاريخ</td><td>${rfi.date||"—"}</td></tr>
+    <tr><td class="l">رقم RFI</td><td>${rfi.rfiNo}</td><td class="l">الكمية</td><td>${rfi.quantity||"—"}</td></tr>
+    <tr><td class="l">الموقع التفصيلي</td><td colspan="3">${rfi.location||"—"}</td></tr>
+    <tr><td class="l">تاريخ الفحص</td><td>${rfi.checkDate||"—"}</td><td class="l">الوقت</td><td>${rfi.checkTime||"—"}</td></tr>
+    <tr><td class="l">المرجع / المواصفات</td><td colspan="3">${rfi.refSpec||"—"}</td></tr>
+  </table>
+  <div class="sec">التخصص · DISCIPLINE</div>
+  <div class="dgrid">${DISCIPLINES.map(d=>`<div class="di ${(rfi.disciplines||[]).includes(d)?"on":""}">${t.disciplines[d]}</div>`).join("")}</div>
+  <div class="sec">نوع الطلب · REQUEST TYPE</div>
+  <div class="dgrid">${REQ_TYPES.map(r=>`<div class="di ${(rfi.requestTypes||[]).includes(r)?"on":""}">${t.reqTypes[r]}</div>`).join("")}</div>
+  <div class="sec">العمل المراد فحصه · ITEM OF RFI</div>
+  <div class="wbox">${rfi.workDescription||"—"}</div>
+  ${ap.supervising?.notes||ap.manager?.notes||ap.head?.notes?`<div class="sec">ملاحظات الاعتماد · EWD REMARKS</div><div class="wbox">${ap.supervising?.notes?`<b>المشرف:</b> ${ap.supervising.notes}<br>`:""}${ap.manager?.notes?`<b>المدير:</b> ${ap.manager.notes}<br>`:""}${ap.head?.notes?`<b>الرئيس:</b> ${ap.head.notes}`:""}</div>`:""}
+  <div class="sec">قرارات الاعتماد · APPROVAL DECISIONS</div>
+  <div class="agrid">
+    ${[{k:"supervising",l:"المهندس المشرف"},{k:"manager",l:"مدير المشروع"},{k:"head",l:"رئيس قسم المشاريع"}].map(s=>{
+      const a=ap[s.k];const cls=!a?"":a.decision==="approved"?"ok":a.decision==="approved_noted"?"warn":"fail";
+      const dl=!a?"—":a.decision==="approved"?"✅ معتمد":a.decision==="approved_noted"?"📝 معتمد بملاحظات":"❌ مرفوض";
+      return `<div class="ac ${cls}"><h4>${s.l}</h4><div class="dec">${dl}</div>${a?.signature?`<img class="si" src="${a.signature}"/>`:'<div style="height:40px;border-top:1px solid #ccc;margin-top:25px"></div>'}<div style="font-size:8px;color:#666;margin-top:3px">${a?fmtDate(a.date):""}</div></div>`;
+    }).join("")}
+  </div>
+  <div style="text-align:center;margin:10px 0"><div class="stamp">✦<br>اعتمد<br>APPROVED<br>PSMMC<br>${fmtDate(ap.head?.date)}</div></div>
+  <div style="font-size:9px;color:#374151;margin-top:8px"><b>صادر من:</b> ${rfi.initiatedBy||"—"} &nbsp;|&nbsp; <b>تاريخ الإنشاء:</b> ${fmtDate(rfi.createdAt)}</div>
+  <div class="foot"><span>PSMMC · EWD-PROJECTS · ${rfi.rfiNo}</span><span>طُبع في: ${new Date().toLocaleString("ar-SA")}</span></div>
+  <script>window.onload=()=>window.print()<\/script></body></html>`;
+  const w=window.open("","_blank");w.document.write(html);w.document.close();
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function App(){
+  const [lang,setLang]=useState(()=>ls(SK_LANG,"ar"));
+  const t=T[lang];
+  const [users,setUsers]=useState(()=>ls(SK_USERS,INIT_USERS));
+  const [rfis,setRfis]=useState(()=>ls(SK_RFIS,INIT_RFIS));
+  const [cu,setCu]=useState(null);// current user
+  const [view,setView]=useState("list");
+  const [selRFI,setSelRFI]=useState(null);
+  const [modal,setModal]=useState(null);
+  const [toast,setToast]=useState(null);
+
+  useEffect(()=>{lss(SK_USERS,users);},[users]);
+  useEffect(()=>{lss(SK_RFIS,rfis);},[rfis]);
+  useEffect(()=>{lss(SK_LANG,lang);document.documentElement.lang=lang;document.documentElement.dir=T[lang].dir;},[lang]);
+
+  const showToast=(msg,type="success")=>{setToast({msg,type});setTimeout(()=>setToast(null),3200);};
+
+  if(!cu) return <LoginScreen t={t} lang={lang} setLang={setLang} users={users} onLogin={u=>{setCu(u);setView("list");}}/>;
+
+  const canApprove=(rfi)=>{
+    if(cu.role===ROLES.SUPERVISING&&rfi.status==="pending_supervising")return true;
+    if(cu.role===ROLES.MANAGER&&rfi.status==="pending_manager")return true;
+    if(cu.role===ROLES.HEAD&&rfi.status==="pending_head")return true;
+    return false;
+  };
+
+  const submitApproval=(rfi,decision,notes,sig)=>{
+    const rk=cu.role==="supervising"?"supervising":cu.role==="manager"?"manager":"head";
+    const na={...rfi.approvals,[rk]:{decision,notes,signature:sig,date:isoNow(),byId:cu.id,byName:cu.name,byNameEn:cu.nameEn||cu.name}};
+    let ns;
+    if(decision==="rejected")ns="rejected";
+    else if(cu.role===ROLES.SUPERVISING)ns="pending_manager";
+    else if(cu.role===ROLES.MANAGER)ns="pending_head";
+    else ns=decision;
+    setRfis(p=>p.map(r=>r.id===rfi.id?{...r,status:ns,approvals:na}:r));
+    if(selRFI?.id===rfi.id)setSelRFI(r=>({...r,status:ns,approvals:na}));
+    setModal(null);showToast(t.decisionSaved);
+  };
+
+  const submitRFI=(data)=>{
+    const n=rfis.length+1;const id=`RFI-${String(n).padStart(3,"0")}`;
+    setRfis(p=>[...p,{...data,id,rfiNo:id,status:"pending_supervising",approvals:{},createdAt:isoNow(),contractorId:cu.id}]);
+    setView("list");showToast(t.sentSuccess);
+  };
+
+  const deleteRFI=(id)=>{
+    setRfis(p=>p.filter(r=>r.id!==id));
+    setSelRFI(null);
+    setView("list");
+    showToast(t.rfiDeleted);
+  };
+
+  const updateRFI=(id,data)=>{
+    setRfis(p=>p.map(r=>r.id===id?{...r,...data}:r));
+    setView("detail");
+    showToast(t.rfiUpdated);
+  };
+
+  const go=(v)=>{setView(v);setSelRFI(null);};
+
+  // Always derive current RFI from rfis array using id — never stale
+  const currentRFI = selRFI ? rfis.find(r=>r.id===selRFI) || null : null;
+
+  return(
+    <div dir={t.dir} style={{minHeight:"100vh",background:"#EEF2F7",fontFamily:"'Segoe UI',Tahoma,Arial,sans-serif",maxWidth:520,margin:"0 auto",position:"relative",boxShadow:"0 0 40px rgba(0,0,0,0.1)"}}>
+      <TopBar t={t} lang={lang} setLang={l=>{setLang(l);}} cu={cu} onLogout={()=>{setCu(null);setView("list");}}/>
+      <BottomNav t={t} view={view} go={go} cu={cu} rfis={rfis} canApprove={canApprove}/>
+      <div style={{paddingBottom:80,paddingTop:68}}>
+        {view==="list"&&<ListScreen t={t} lang={lang} rfis={rfis} cu={cu} canApprove={canApprove} onSel={r=>{setSelRFI(r.id);setView("detail");}} onApprove={r=>setModal({type:"approve",rfi:r})} onDeleteRFI={deleteRFI}/>}
+        {view==="new"&&cu.role===ROLES.CONTRACTOR&&<NewRFI t={t} onSubmit={submitRFI} onBack={()=>go("list")} showToast={showToast}/>}
+        {view==="edit"&&currentRFI&&cu.role===ROLES.CONTRACTOR&&<EditRFI t={t} rfi={currentRFI} onSubmit={(data)=>updateRFI(currentRFI.id,data)} onBack={()=>setView("detail")} showToast={showToast}/>}
+        {view==="detail"&&currentRFI&&<Detail t={t} lang={lang} rfi={currentRFI} cu={cu} canApprove={canApprove} onBack={()=>go("list")} onApprove={r=>setModal({type:"approve",rfi:r})} onPrint={r=>doPrintRFI(r,t)} onDeleteRFI={deleteRFI} onEditRFI={()=>setView("edit")}/>}
+        {view==="log"&&cu.role===ROLES.HEAD&&<LogScreen t={t} lang={lang} rfis={rfis} onSel={r=>{setSelRFI(r.id);setView("detail");}}/>}
+        {view==="users"&&cu.role===ROLES.HEAD&&<UsersScreen t={t} users={users} setUsers={setUsers} showToast={showToast}/>}
+      </div>
+      {modal?.type==="approve"&&<ApproveModal t={t} rfi={modal.rfi} onConfirm={submitApproval} onClose={()=>setModal(null)}/>}
+      {toast&&<Toast msg={toast.msg} type={toast.type}/>}
+    </div>
+  );
+}
+
+// ── LOGIN ─────────────────────────────────────────────────────────────────────
+function LoginScreen({t,lang,setLang,users,onLogin}){
+  const [u,setU]=useState(""); const [p,setP]=useState(""); const [err,setErr]=useState(""); const [show,setShow]=useState(false);
+  const go=()=>{const f=users.find(x=>x.username===u&&x.password===p&&x.active);if(f)onLogin(f);else setErr(t.loginError);};
+  const iS={width:"100%",padding:"13px 16px",border:"1.5px solid #D1D5DB",borderRadius:10,fontSize:14,background:"#fff",boxSizing:"border-box",outline:"none"};
+  return(
+    <div dir={t.dir} style={{minHeight:"100vh",background:"linear-gradient(160deg,#061A33 0%,#0A2540 45%,#1A4A7A 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24,position:"relative",overflow:"hidden"}}>
+      <div style={{position:"absolute",top:0,left:0,right:0,height:4,background:"linear-gradient(90deg,#C4A832,#F0D060,#C4A832)"}}></div>
+      <div style={{position:"absolute",top:0,right:0,width:200,height:200,border:"1px solid rgba(196,168,50,0.12)",borderRadius:"50%",transform:"translate(40%,-40%)"}}></div>
+      <div style={{position:"absolute",top:0,right:0,width:320,height:320,border:"1px solid rgba(196,168,50,0.06)",borderRadius:"50%",transform:"translate(40%,-40%)"}}></div>
+      <div style={{position:"absolute",bottom:0,left:0,width:160,height:160,border:"1px solid rgba(196,168,50,0.08)",borderRadius:"50%",transform:"translate(-40%,40%)"}}></div>
+      <div style={{textAlign:"center",marginBottom:32,zIndex:1,animation:"fadeUp .5s ease"}}>
+        <div style={{width:64,height:64,background:"linear-gradient(135deg,#C4A832,#F0D060)",borderRadius:16,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,margin:"0 auto 14px",boxShadow:"0 8px 24px rgba(196,168,50,0.4)"}}>✦</div>
+        <div style={{color:"#fff",fontSize:17,fontWeight:900,letterSpacing:.4}}>{t.appSub}</div>
+        <div style={{color:"#C4A832",fontSize:11,marginTop:4}}>{t.ministry}</div>
+        <div style={{color:"rgba(255,255,255,0.4)",fontSize:9,marginTop:6,letterSpacing:3}}>RFI MANAGEMENT SYSTEM v2.0</div>
+      </div>
+      <div style={{width:"100%",maxWidth:380,background:"rgba(255,255,255,0.97)",borderRadius:20,padding:"28px 24px",boxShadow:"0 24px 64px rgba(0,0,0,0.4)",zIndex:1,animation:"fadeUp .4s ease"}}>
+        <div style={{fontSize:15,fontWeight:800,color:"#0A2540",marginBottom:20,textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><span>🔐</span>{t.login}</div>
+        <div style={{marginBottom:14}}>
+          <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:5}}>{t.username}</label>
+          <input value={u} onChange={e=>{setU(e.target.value);setErr("");}} style={iS} placeholder={t.username} autoComplete="username"/>
+        </div>
+        <div style={{marginBottom:18}}>
+          <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:5}}>{t.password}</label>
+          <div style={{position:"relative"}}>
+            <input type={show?"text":"password"} value={p} onChange={e=>{setP(e.target.value);setErr("");}} onKeyDown={e=>e.key==="Enter"&&go()} style={iS} placeholder="••••••••" autoComplete="current-password"/>
+            <button type="button" onClick={()=>setShow(s=>!s)} style={{position:"absolute",top:"50%",[t.dir==="rtl"?"left":"right"]:14,transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:15,color:"#94A3B8"}}>{show?"🙈":"👁"}</button>
+          </div>
+        </div>
+        {err&&<div style={{background:"#FEE2E2",color:"#991B1B",padding:"10px 14px",borderRadius:8,fontSize:12,marginBottom:14,fontWeight:600}}>⚠ {err}</div>}
+        <button onClick={go} style={{width:"100%",padding:14,background:"linear-gradient(135deg,#0A2540,#1A4A7A)",color:"#fff",border:"none",borderRadius:12,fontSize:15,fontWeight:800,cursor:"pointer",boxShadow:"0 4px 16px rgba(10,37,64,0.4)"}}>{t.loginBtn}</button>
+        <div style={{marginTop:16,padding:"10px 12px",background:"#F0F4F8",borderRadius:8,fontSize:10,color:"#64748B",lineHeight:1.9}}>
+          <b style={{color:"#0A2540"}}>demo accounts:</b><br/>
+          admin / Admin@1234 · manager1 / Manager@123<br/>super1 / Super@123 · cont1 / Cont@123
+        </div>
+        <div style={{marginTop:14,display:"flex",justifyContent:"center",gap:8}}>
+          {["ar","en"].map(l=><button key={l} onClick={()=>setLang(l)} style={{padding:"6px 18px",borderRadius:20,border:`1.5px solid ${lang===l?"#0A2540":"#E2E8F0"}`,background:lang===l?"#0A2540":"#fff",color:lang===l?"#fff":"#64748B",fontSize:12,fontWeight:700,cursor:"pointer"}}>{l==="ar"?"🇸🇦 العربية":"🌐 English"}</button>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── TOP BAR ───────────────────────────────────────────────────────────────────
+function TopBar({t,lang,setLang,cu,onLogout}){
+  const rl={contractor:t.contractor,supervising:t.supervisingEng,manager:t.projManager,head:t.headProjects};
+  const subtitle=cu.jobTitle?`${cu.jobTitle}`:(rl[cu.role]||"");
+  return(
+    <div style={{position:"fixed",top:0,right:0,left:0,zIndex:100,background:"linear-gradient(135deg,#0A2540,#1A4A7A)",maxWidth:520,margin:"0 auto"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 16px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <div style={{width:32,height:32,background:"linear-gradient(135deg,#C4A832,#F0D060)",borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:900,flexShrink:0}}>✦</div>
+          <div>
+            <div style={{color:"#fff",fontSize:12,fontWeight:800,lineHeight:1.2}}>{t.appTitle}</div>
+            <div style={{color:"rgba(255,255,255,0.5)",fontSize:9,letterSpacing:.3}}>{cu.name} · {subtitle}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:7,alignItems:"center"}}>
+          <button onClick={()=>setLang(lang==="ar"?"en":"ar")} style={{padding:"4px 9px",background:"rgba(255,255,255,0.1)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:6,color:"#fff",fontSize:10,cursor:"pointer",fontWeight:700}}>{lang==="ar"?"EN":"AR"}</button>
+          <button onClick={onLogout} style={{padding:"4px 9px",background:"rgba(239,68,68,0.2)",border:"1px solid rgba(239,68,68,0.4)",borderRadius:6,color:"#FCA5A5",fontSize:10,cursor:"pointer",fontWeight:700}}>{t.logout}</button>
+        </div>
+      </div>
+      <div style={{height:2,background:"linear-gradient(90deg,transparent,#C4A832,transparent)"}}></div>
+    </div>
+  );
+}
+
+// ── BOTTOM NAV ────────────────────────────────────────────────────────────────
+function BottomNav({t,view,go,cu,rfis,canApprove}){
+  const pending=rfis.filter(r=>canApprove(r)).length;
+  const tabs=[
+    {key:"list",icon:"📋",label:t.rfiList},
+    ...(cu.role===ROLES.CONTRACTOR?[{key:"new",icon:"➕",label:t.newRFI}]:[]),
+    ...(cu.role===ROLES.HEAD?[{key:"log",icon:"📊",label:t.approvalLog}]:[]),
+    ...(cu.role===ROLES.HEAD?[{key:"users",icon:"👥",label:t.userMgmt}]:[]),
+  ];
+  return(
+    <div style={{position:"fixed",bottom:0,right:0,left:0,zIndex:100,background:"#fff",borderTop:"1px solid #E2E8F0",display:"flex",maxWidth:520,margin:"0 auto",boxShadow:"0 -4px 16px rgba(0,0,0,0.08)"}}>
+      {tabs.map(tab=>(
+        <button key={tab.key} onClick={()=>go(tab.key)} style={{flex:1,padding:"9px 4px 11px",border:"none",background:"none",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:3,borderTop:`3px solid ${view===tab.key?"#1A4A7A":"transparent"}`,position:"relative"}}>
+          <span style={{fontSize:19}}>{tab.icon}</span>
+          <span style={{fontSize:9.5,fontWeight:700,color:view===tab.key?"#1A4A7A":"#94A3B8"}}>{tab.label}</span>
+          {tab.key==="list"&&pending>0&&<span style={{position:"absolute",top:5,right:"25%",minWidth:17,height:17,background:"#EF4444",borderRadius:"50%",color:"#fff",fontSize:9,fontWeight:900,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 3px"}}>{pending}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── LIST SCREEN ───────────────────────────────────────────────────────────────
+function ListScreen({t,lang,rfis,cu,canApprove,onSel,onApprove,onDeleteRFI}){
+  const [filter,setFilter]=useState("all");
+  const [confirmDelRFI,setConfirmDelRFI]=useState(null);
+  const visible=rfis.filter(r=>filter==="all"||r.status===filter);
+  const counts={};rfis.forEach(r=>{counts[r.status]=(counts[r.status]||0)+1;});
+  const pending=rfis.filter(r=>canApprove(r)).length;
+  return(
+    <div style={{padding:"12px 14px"}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:10,marginBottom:14}}>
+        {[{v:rfis.length,l:t.totalRFIs,c:"#1A4A7A",bg:"#EFF6FF",i:"📋"},{v:pending,l:t.pendingApproval,c:"#B45309",bg:"#FEF3C7",i:"⏳"},
+          {v:(counts.approved||0)+(counts.approved_noted||0),l:t.approved,c:"#065F46",bg:"#ECFDF5",i:"✅"},{v:counts.rejected||0,l:t.rejectedStat,c:"#991B1B",bg:"#FEF2F2",i:"❌"}
+        ].map(s=>(
+          <div key={s.l} style={{background:s.bg,borderRadius:13,padding:"13px 14px",border:`1px solid ${s.c}22`}}>
+            <div style={{fontSize:20,marginBottom:3}}>{s.i}</div>
+            <div style={{fontSize:22,fontWeight:900,color:s.c}}>{s.v}</div>
+            <div style={{fontSize:10.5,color:"#64748B",fontWeight:600,marginTop:1}}>{s.l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:4,marginBottom:12}}>
+        {[["all",t.allStatus],["pending_supervising",t.supervisingEng],["pending_manager",t.projManager],["pending_head",t.headProjects],["approved",t.approvedStatus],["rejected",t.rejected]].map(([k,l])=>(
+          <button key={k} onClick={()=>setFilter(k)} style={{padding:"5px 12px",borderRadius:20,border:"1.5px solid",fontSize:10.5,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap",background:filter===k?"#0A2540":"#fff",color:filter===k?"#fff":"#64748B",borderColor:filter===k?"#0A2540":"#E2E8F0",flexShrink:0}}>{l}</button>
+        ))}
+      </div>
+      {visible.length===0?(<div style={{textAlign:"center",padding:"48px 0",color:"#94A3B8"}}><div style={{fontSize:38}}>📭</div><div style={{marginTop:10,fontSize:14}}>{t.noRFIs}</div></div>)
+      :visible.map(rfi=>(
+        <div key={rfi.id} className="fade-up" style={{background:"#fff",borderRadius:13,marginBottom:10,boxShadow:"0 2px 10px rgba(0,0,0,0.06)",overflow:"hidden",borderRight:t.dir==="rtl"?`4px solid ${STATUS[rfi.status]?.dot||"#CBD5E1"}`:"none",borderLeft:t.dir==="ltr"?`4px solid ${STATUS[rfi.status]?.dot||"#CBD5E1"}`:"none"}}>
+          <div style={{padding:"13px 15px"}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+              <div><div style={{fontSize:12.5,fontWeight:900,color:"#0A2540"}}>{rfi.rfiNo}</div>
+              <div style={{fontSize:11.5,color:"#374151",fontWeight:600,marginTop:2}}>{rfi.projectName}</div>
+              <div style={{fontSize:9.5,color:"#94A3B8",marginTop:1}}>{rfi.projectNo}</div></div>
+              <Badge status={rfi.status} t={t}/>
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:5,marginBottom:9}}>
+              {(rfi.disciplines||[]).map(d=><span key={d} style={{background:"#EEF2FF",color:"#4338CA",padding:"2px 7px",borderRadius:4,fontSize:9.5,fontWeight:600}}>{t.disciplines[d]}</span>)}
+              {(rfi.requestTypes||[]).map(r=><span key={r} style={{background:"#F0FDF4",color:"#166534",padding:"2px 7px",borderRadius:4,fontSize:9.5,fontWeight:600}}>{t.reqTypes[r]}</span>)}
+            </div>
+            <div style={{display:"flex",gap:6,alignItems:"center"}}>
+              <span style={{fontSize:10,color:"#94A3B8",flex:1}}>📅 {rfi.date}</span>
+              <button onClick={()=>onSel(rfi)} style={{padding:"6px 14px",background:"#EFF6FF",color:"#1A4A7A",border:"1.5px solid #BFDBFE",borderRadius:8,fontSize:11,fontWeight:700,cursor:"pointer"}}>{t.view}</button>
+              {canApprove(rfi)&&<button onClick={()=>onApprove(rfi)} style={{padding:"6px 14px",background:"#0A2540",color:"#fff",border:"none",borderRadius:8,fontSize:11,fontWeight:700,cursor:"pointer",animation:"pulse 2s infinite"}}>{t.approve} ⚡</button>}
+              {cu.role===ROLES.HEAD&&<button onClick={()=>setConfirmDelRFI(rfi)} style={{padding:"6px 10px",background:"#FEF2F2",color:"#EF4444",border:"1px solid #FECACA",borderRadius:8,fontSize:13,cursor:"pointer"}} title={t.deleteRFI}>🗑</button>}
+            </div>
+          </div>
+        </div>
+      ))}
+      {/* Delete RFI confirm modal */}
+      {confirmDelRFI&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+          <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:340,padding:24,boxShadow:"0 20px 60px rgba(0,0,0,0.3)"}}>
+            <div style={{textAlign:"center",marginBottom:14}}>
+              <div style={{fontSize:36,marginBottom:8}}>🗑️</div>
+              <div style={{fontSize:14,fontWeight:800,color:"#0A2540",marginBottom:4}}>{t.confirmDeleteRFI}</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#374151"}}>{confirmDelRFI.rfiNo}</div>
+              <div style={{fontSize:11,color:"#64748B",marginTop:2}}>{confirmDelRFI.projectName}</div>
+            </div>
+            <div style={{background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:8,padding:"10px 12px",marginBottom:16,fontSize:11,color:"#991B1B",lineHeight:1.6}}>
+              ⚠ {t.confirmDeleteRFIMsg}
+            </div>
+            <div style={{display:"flex",gap:9}}>
+              <button onClick={()=>{onDeleteRFI(confirmDelRFI.id);setConfirmDelRFI(null);}} style={{flex:1,padding:"11px",background:"#EF4444",color:"#fff",border:"none",borderRadius:10,fontWeight:800,cursor:"pointer",fontSize:13}}>🗑 {t.deleteRFI}</button>
+              <button onClick={()=>setConfirmDelRFI(null)} style={{flex:1,padding:"11px",background:"#F3F4F6",border:"none",borderRadius:10,fontWeight:700,cursor:"pointer",fontSize:13,color:"#374151"}}>{t.cancel}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function Detail({t,lang,rfi,cu,canApprove,onBack,onApprove,onPrint,onDeleteRFI,onEditRFI}){
+  const [confirmDel,setConfirmDel]=useState(false);
+  const aKeys=["supervising","manager","head"];
+  const aLabels=[t.supervisingEng,t.projManager,t.headProjects];
+  const pMap={supervising:"pending_supervising",manager:"pending_manager",head:"pending_head"};
+  const isFinal=rfi.status==="approved"||rfi.status==="approved_noted";
+
+  const fileIcon=(type)=>{
+    if(!type)return"📎";
+    if(type.includes("pdf"))return"📄";
+    if(type.includes("image"))return"🖼️";
+    if(type.includes("word")||type.includes("document"))return"📝";
+    if(type.includes("sheet")||type.includes("excel"))return"📊";
+    return"📎";
+  };
+
+  const downloadFile=(att)=>{
+    const a=document.createElement("a");
+    a.href=att.data;a.download=att.name;a.click();
+  };
+
+  return(
+    <div style={{padding:"12px 14px"}}>
+      <button onClick={onBack} style={{marginBottom:13,padding:"7px 14px",background:"#fff",border:"1px solid #E2E8F0",borderRadius:8,cursor:"pointer",fontSize:12,fontWeight:700,color:"#374151",display:"flex",alignItems:"center",gap:5,boxShadow:"0 1px 4px rgba(0,0,0,0.06)"}}>
+        {t.dir==="rtl"?"→ ":"← "}{t.back}
+      </button>
+      <div style={{background:"linear-gradient(135deg,#0A2540,#1A4A7A)",borderRadius:15,padding:"18px",marginBottom:13,color:"#fff"}}>
+        <div style={{fontSize:9,color:"rgba(196,168,50,0.9)",letterSpacing:2,marginBottom:3}}>REQUEST FOR INSPECTION / APPROVAL</div>
+        <div style={{fontSize:17,fontWeight:900}}>طلب فحص واعتماد</div>
+        <div style={{fontSize:11,color:"rgba(255,255,255,0.6)",marginTop:3}}>{rfi.projectName}</div>
+        <div style={{marginTop:10}}><Badge status={rfi.status} t={t}/></div>
+      </div>
+      <SC title={`📄 ${t.projectNo} · ${t.projectName}`}>
+        {[[t.projectNo,rfi.projectNo],[t.projectName,rfi.projectName],[t.contractor,rfi.contractor],[t.date,rfi.date],
+          [t.rfiNo,rfi.rfiNo],[t.quantity,rfi.quantity||"—"],[t.location,rfi.location],[t.checkDate,rfi.checkDate||"—"],
+          [t.checkTime,rfi.checkTime||"—"],[t.refSpec,rfi.refSpec||"—"]].map(([k,v])=>(
+          <div key={k} style={{display:"flex",padding:"7px 0",borderBottom:"1px solid #F1F5F9"}}>
+            <span style={{fontSize:10.5,color:"#64748B",fontWeight:600,width:"45%",flexShrink:0}}>{k}</span>
+            <span style={{fontSize:10.5,color:"#1E293B",fontWeight:700}}>{v}</span>
+          </div>
+        ))}
+      </SC>
+      <SC title={`🔧 ${t.discipline} · ${t.requestType}`}>
+        <div style={{display:"flex",flexWrap:"wrap",gap:5,marginBottom:9}}>
+          {DISCIPLINES.map(d=><span key={d} style={{padding:"4px 10px",borderRadius:20,fontSize:10.5,fontWeight:700,background:rfi.disciplines?.includes(d)?"#0A2540":"#F1F5F9",color:rfi.disciplines?.includes(d)?"#fff":"#94A3B8"}}>{rfi.disciplines?.includes(d)?"✓ ":""}{t.disciplines[d]}</span>)}
+        </div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+          {REQ_TYPES.map(r=><span key={r} style={{padding:"4px 10px",borderRadius:20,fontSize:10.5,fontWeight:700,background:rfi.requestTypes?.includes(r)?"#065F46":"#F1F5F9",color:rfi.requestTypes?.includes(r)?"#fff":"#94A3B8"}}>{rfi.requestTypes?.includes(r)?"◉ ":""}{t.reqTypes[r]}</span>)}
+        </div>
+      </SC>
+      <SC title={`📝 ${t.workDesc}`}><div style={{fontSize:11.5,color:"#374151",lineHeight:1.8}}>{rfi.workDescription||"—"}</div></SC>
+
+      {/* Attachments */}
+      <SC title={`📎 ${t.attachments} ${rfi.attachments?.length?`(${rfi.attachments.length})`:"(0)"}`}>
+        {(!rfi.attachments||rfi.attachments.length===0)?(
+          <div style={{textAlign:"center",padding:"18px 0",color:"#CBD5E1"}}>
+            <div style={{fontSize:28}}>📂</div>
+            <div style={{fontSize:11,marginTop:5}}>{t.noAttachments}</div>
+          </div>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:8}}>
+            {rfi.attachments.map((att,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",background:"#F8FAFC",borderRadius:9,border:"1px solid #E2E8F0"}}>
+                <span style={{fontSize:22,flexShrink:0}}>{fileIcon(att.type)}</span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11.5,fontWeight:700,color:"#1E293B",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{att.name}</div>
+                  <div style={{fontSize:10,color:"#94A3B8",marginTop:1}}>{att.size}</div>
+                </div>
+                <button onClick={()=>downloadFile(att)} style={{padding:"5px 12px",background:"#EFF6FF",color:"#1A4A7A",border:"1px solid #BFDBFE",borderRadius:7,fontSize:10.5,fontWeight:700,cursor:"pointer",flexShrink:0}}>
+                  ⬇ {t.downloadAttachment}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </SC>
+
+      <SC title={`✅ ${t.approvalFlow}`}>
+        {aKeys.map((key,idx)=>{
+          const a=rfi.approvals?.[key];const ip=rfi.status===pMap[key];
+          let bg="#F8FAFC",bdr="#E2E8F0",dot="#CBD5E1",dc="#94A3B8";
+          if(a?.decision==="approved"){bg="#ECFDF5";bdr="#10B981";dot="#10B981";dc="#065F46";}
+          else if(a?.decision==="approved_noted"){bg="#FFFBEB";bdr="#F59E0B";dot="#F59E0B";dc="#92400E";}
+          else if(a?.decision==="rejected"){bg="#FEF2F2";bdr="#EF4444";dot="#EF4444";dc="#991B1B";}
+          else if(ip){bg="#EFF6FF";bdr="#3B82F6";dot="#3B82F6";dc="#1D4ED8";}
+          return(
+            <div key={key} style={{background:bg,border:`1.5px solid ${bdr}`,borderRadius:11,padding:"11px 13px",marginBottom:idx<2?9:0}}>
+              <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:5}}>
+                <div style={{width:9,height:9,borderRadius:"50%",background:dot,flexShrink:0}}></div>
+                <span style={{fontSize:11.5,fontWeight:800,color:"#1E293B"}}>{aLabels[idx]}</span>
+                {ip&&<span style={{fontSize:10,color:"#3B82F6",fontWeight:700}}>⟳ {t.pending}</span>}
+              </div>
+              {a?(
+                <>
+                  <div style={{fontSize:11.5,fontWeight:800,color:dc,marginBottom:4}}>{a.decision==="approved"?"✅ "+t.approvedStatus:a.decision==="approved_noted"?"📝 "+t.approvedNoted:"❌ "+t.rejected}</div>
+                  {a.notes&&<div style={{fontSize:10.5,color:"#374151",background:"rgba(255,255,255,0.7)",padding:"5px 9px",borderRadius:7,marginBottom:5,lineHeight:1.6}}>{a.notes}</div>}
+                  {a.signature&&<img src={a.signature} style={{height:46,border:"1px solid #E2E8F0",borderRadius:6,background:"#fff",display:"block",marginBottom:4}} alt="sig"/>}
+                  <div style={{fontSize:10,color:"#94A3B8"}}>{getApproverName(a,lang)} · {fmtDate(a.date,lang)}</div>
+                </>
+              ):!ip?<div style={{fontSize:10.5,color:"#CBD5E1"}}>{t.waitingFor} {idx>0?aLabels[idx-1]:""}</div>:null}
+            </div>
+          );
+        })}
+      </SC>
+      {(rfi.approvals?.supervising?.notes||rfi.approvals?.manager?.notes||rfi.approvals?.head?.notes)&&(
+        <SC title={`💬 ${t.ewdRemarks}`}>
+          {["supervising","manager","head"].map((k,i)=>rfi.approvals?.[k]?.notes?(
+            <div key={k} style={{marginBottom:7,padding:"7px 11px",background:"#FFFBEB",borderRadius:8,fontSize:11.5,color:"#92400E"}}>
+              <b>{aLabels[i]}:</b> {rfi.approvals[k].notes}
+            </div>
+          ):null)}
+        </SC>
+      )}
+      <div style={{display:"flex",gap:9,marginTop:4,flexWrap:"wrap"}}>
+        {/* Edit button — contractor only, only when pending_supervising */}
+        {cu.role===ROLES.CONTRACTOR&&rfi.status==="pending_supervising"&&(
+          <button onClick={onEditRFI} style={{flex:1,padding:13,background:"linear-gradient(135deg,#F59E0B,#D97706)",color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:800,cursor:"pointer"}}>✏️ {t.editRFI}</button>
+        )}
+        {canApprove(rfi)&&<button onClick={()=>onApprove(rfi)} style={{flex:1,padding:13,background:"linear-gradient(135deg,#0A2540,#1A4A7A)",color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:800,cursor:"pointer"}}>⚡ {t.approveAction}</button>}
+        {isFinal&&<button onClick={()=>onPrint(rfi)} style={{flex:1,padding:13,background:"linear-gradient(135deg,#065F46,#059669)",color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:800,cursor:"pointer"}}>🖨 {t.printRFI}</button>}
+        {cu.role===ROLES.HEAD&&<button onClick={()=>setConfirmDel(true)} style={{flex:"0 0 auto",padding:"13px 16px",background:"#FEF2F2",color:"#EF4444",border:"1.5px solid #FECACA",borderRadius:12,fontSize:14,fontWeight:800,cursor:"pointer"}}>🗑</button>}
+      </div>
+      {!isFinal&&!canApprove(rfi)&&<div style={{textAlign:"center",fontSize:10.5,color:"#94A3B8",marginTop:8}}>{t.printTip}</div>}
+
+      {/* Delete confirm modal */}
+      {confirmDel&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+          <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:340,padding:24,boxShadow:"0 20px 60px rgba(0,0,0,0.3)"}}>
+            <div style={{textAlign:"center",marginBottom:14}}>
+              <div style={{fontSize:36,marginBottom:8}}>🗑️</div>
+              <div style={{fontSize:14,fontWeight:800,color:"#0A2540",marginBottom:4}}>{t.confirmDeleteRFI}</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#374151"}}>{rfi.rfiNo}</div>
+              <div style={{fontSize:11,color:"#64748B",marginTop:2}}>{rfi.projectName}</div>
+            </div>
+            <div style={{background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:8,padding:"10px 12px",marginBottom:16,fontSize:11,color:"#991B1B",lineHeight:1.6}}>⚠ {t.confirmDeleteRFIMsg}</div>
+            <div style={{display:"flex",gap:9}}>
+              <button onClick={()=>onDeleteRFI(rfi.id)} style={{flex:1,padding:"11px",background:"#EF4444",color:"#fff",border:"none",borderRadius:10,fontWeight:800,cursor:"pointer",fontSize:13}}>🗑 {t.deleteRFI}</button>
+              <button onClick={()=>setConfirmDel(false)} style={{flex:1,padding:"11px",background:"#F3F4F6",border:"none",borderRadius:10,fontWeight:700,cursor:"pointer",fontSize:13,color:"#374151"}}>{t.cancel}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── NEW RFI ───────────────────────────────────────────────────────────────────
+function NewRFI({t,onSubmit,onBack,showToast}){
+  const [form,setForm]=useState({projectNo:"",projectName:"",contractor:"",date:new Date().toISOString().split("T")[0],quantity:"",location:"",checkDate:"",checkTime:"",disciplines:[],requestTypes:[],workDescription:"",refSpec:"",initiatedBy:""});
+  const [errs,setErrs]=useState({});
+  const [attachments,setAttachments]=useState([]);
+  const fileRef=useRef(null);
+  const set=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const tog=(k,v)=>setForm(p=>({...p,[k]:p[k].includes(v)?p[k].filter(x=>x!==v):[...p[k],v]}));
+  const val=()=>{const e={};["projectNo","projectName","contractor","location","checkDate","checkTime","workDescription","initiatedBy"].forEach(f=>{if(!form[f])e[f]=t.required;});if(!form.disciplines.length)e.disciplines=t.required;if(!form.requestTypes.length)e.requestTypes=t.required;setErrs(e);return!Object.keys(e).length;};
+  const iS=(err)=>({width:"100%",padding:"10px 13px",border:`1.5px solid ${err?"#EF4444":"#E2E8F0"}`,borderRadius:9,fontSize:12.5,background:"#fff",boxSizing:"border-box",outline:"none"});
+
+  const fmtSize=(bytes)=>{if(bytes<1024)return bytes+"B";if(bytes<1048576)return(bytes/1024).toFixed(1)+"KB";return(bytes/1048576).toFixed(1)+"MB";};
+
+  const fileIcon=(type)=>{
+    if(!type)return"📎";
+    if(type.includes("pdf"))return"📄";
+    if(type.includes("image"))return"🖼️";
+    if(type.includes("word")||type.includes("document"))return"📝";
+    if(type.includes("sheet")||type.includes("excel"))return"📊";
+    return"📎";
+  };
+
+  const handleFiles=(e)=>{
+    const files=Array.from(e.target.files||[]);
+    if(attachments.length+files.length>5){showToast(t.maxFiles,"error");return;}
+    files.forEach(file=>{
+      if(file.size>5*1024*1024){showToast(`${file.name}: ${t.fileTooLarge}`,"error");return;}
+      const reader=new FileReader();
+      reader.onload=(ev)=>{
+        setAttachments(p=>[...p,{name:file.name,type:file.type,size:fmtSize(file.size),data:ev.target.result}]);
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value="";
+  };
+
+  const removeAtt=(i)=>setAttachments(p=>p.filter((_,idx)=>idx!==i));
+
+  return(
+    <div style={{padding:"12px 14px"}}>
+      <button onClick={onBack} style={{marginBottom:13,padding:"7px 14px",background:"#fff",border:"1px solid #E2E8F0",borderRadius:8,cursor:"pointer",fontSize:12,fontWeight:700,color:"#374151"}}>
+        {t.dir==="rtl"?"→ ":"← "}{t.back}
+      </button>
+      <div style={{background:"linear-gradient(135deg,#0A2540,#1A4A7A)",borderRadius:15,padding:"17px",marginBottom:14,color:"#fff",textAlign:"center"}}>
+        <div style={{fontSize:9,color:"rgba(196,168,50,0.9)",letterSpacing:2,marginBottom:3}}>REQUEST FOR INSPECTION / APPROVAL</div>
+        <div style={{fontSize:15,fontWeight:900}}>طلب فحص واعتماد جديد</div>
+      </div>
+      {[
+        [t.projectNo,"projectNo","text","PSMMC-2024-",true],
+        [t.projectName,"projectName","text","",true],
+        [t.contractor,"contractor","text","",true],
+        [t.date,"date","date","",false],
+        [t.quantity,"quantity","text","150 م²",false],
+        [t.location,"location","text","الطابق، الجناح...",true],
+        [t.checkDate,"checkDate","date","",true],
+        [t.checkTime,"checkTime","time","",true],
+        [t.refSpec,"refSpec","text","NFPA / IBC",false],
+        [t.initiatedBy,"initiatedBy","text","",true],
+      ].map(([label,key,type,ph,req])=>(
+        <div key={key} style={{marginBottom:13}}>
+          <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:5}}>{label}{req&&<span style={{color:"#EF4444"}}> *</span>}</label>
+          <input type={type} value={form[key]} onChange={e=>set(key,e.target.value)} placeholder={ph} style={iS(errs[key])}/>
+          {errs[key]&&<div style={{fontSize:10.5,color:"#EF4444",marginTop:3}}>⚠ {errs[key]}</div>}
+        </div>
+      ))}
+      <div style={{marginBottom:13}}>
+        <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:7}}>{t.discipline}<span style={{color:"#EF4444"}}> *</span></label>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:7}}>
+          {DISCIPLINES.map(d=>(
+            <label key={d} style={{display:"flex",alignItems:"center",gap:7,padding:"9px 11px",border:`2px solid ${form.disciplines.includes(d)?"#0A2540":"#E2E8F0"}`,borderRadius:9,cursor:"pointer",background:form.disciplines.includes(d)?"#EEF2FF":"#F8FAFC"}}>
+              <input type="checkbox" checked={form.disciplines.includes(d)} onChange={()=>tog("disciplines",d)} style={{accentColor:"#0A2540"}}/>
+              <span style={{fontSize:11.5,fontWeight:600,color:form.disciplines.includes(d)?"#0A2540":"#64748B"}}>{t.disciplines[d]}</span>
+            </label>
+          ))}
+        </div>
+        {errs.disciplines&&<div style={{fontSize:10.5,color:"#EF4444",marginTop:3}}>⚠ {errs.disciplines}</div>}
+      </div>
+      <div style={{marginBottom:13}}>
+        <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:7}}>{t.requestType}<span style={{color:"#EF4444"}}> *</span></label>
+        <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+          {REQ_TYPES.map(r=>(
+            <label key={r} style={{display:"flex",alignItems:"center",gap:6,padding:"8px 13px",border:`2px solid ${form.requestTypes.includes(r)?"#065F46":"#E2E8F0"}`,borderRadius:9,cursor:"pointer",background:form.requestTypes.includes(r)?"#ECFDF5":"#F8FAFC"}}>
+              <input type="checkbox" checked={form.requestTypes.includes(r)} onChange={()=>tog("requestTypes",r)} style={{accentColor:"#065F46"}}/>
+              <span style={{fontSize:11.5,fontWeight:600,color:form.requestTypes.includes(r)?"#065F46":"#64748B"}}>{t.reqTypes[r]}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div style={{marginBottom:13}}>
+        <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:5}}>{t.workDesc}<span style={{color:"#EF4444"}}> *</span></label>
+        <textarea value={form.workDescription} onChange={e=>set("workDescription",e.target.value)} rows={4} style={{...iS(errs.workDescription),resize:"vertical"}} placeholder="وصف تفصيلي..."/>
+        {errs.workDescription&&<div style={{fontSize:10.5,color:"#EF4444",marginTop:3}}>⚠ {errs.workDescription}</div>}
+      </div>
+
+      {/* ── ATTACHMENTS ── */}
+      <div style={{marginBottom:16}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+          <label style={{fontSize:12,fontWeight:700,color:"#374151"}}>📎 {t.attachments} <span style={{fontSize:10,color:"#94A3B8",fontWeight:400}}>({attachments.length}/5)</span></label>
+          {attachments.length<5&&(
+            <button type="button" onClick={()=>fileRef.current.click()}
+              style={{padding:"6px 13px",background:"#EFF6FF",color:"#1A4A7A",border:"1.5px solid #BFDBFE",borderRadius:8,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:5}}>
+              ➕ {t.addAttachment}
+            </button>
+          )}
+        </div>
+        <input ref={fileRef} type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.bmp,.dwg,.dxf" onChange={handleFiles} style={{display:"none"}}/>
+
+        {/* Hint */}
+        <div style={{fontSize:10,color:"#94A3B8",marginBottom:8,padding:"8px 10px",background:"#F8FAFC",borderRadius:7,border:"1px dashed #E2E8F0"}}>
+          ℹ {t.attachmentHint}
+        </div>
+
+        {/* Drop zone when empty */}
+        {attachments.length===0?(
+          <div onClick={()=>fileRef.current.click()} style={{border:"2px dashed #CBD5E1",borderRadius:11,padding:"24px 16px",textAlign:"center",cursor:"pointer",background:"#F8FAFC",transition:"all .2s"}}
+            onMouseEnter={e=>{e.currentTarget.style.borderColor="#1A4A7A";e.currentTarget.style.background="#EFF6FF";}}
+            onMouseLeave={e=>{e.currentTarget.style.borderColor="#CBD5E1";e.currentTarget.style.background="#F8FAFC";}}>
+            <div style={{fontSize:32,marginBottom:6}}>📂</div>
+            <div style={{fontSize:12,fontWeight:700,color:"#64748B"}}>{t.addAttachment}</div>
+            <div style={{fontSize:10,color:"#94A3B8",marginTop:3}}>PDF · صور · مستندات</div>
+          </div>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:7}}>
+            {attachments.map((att,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:9,padding:"9px 12px",background:"#F8FAFC",borderRadius:9,border:"1px solid #E2E8F0"}}>
+                <span style={{fontSize:22,flexShrink:0}}>{fileIcon(att.type)}</span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11.5,fontWeight:700,color:"#1E293B",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{att.name}</div>
+                  <div style={{fontSize:10,color:"#94A3B8",marginTop:1}}>{att.size}</div>
+                </div>
+                <button onClick={()=>removeAtt(i)} style={{width:26,height:26,background:"#FEF2F2",color:"#EF4444",border:"1px solid #FECACA",borderRadius:6,cursor:"pointer",fontSize:13,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
+              </div>
+            ))}
+            {attachments.length<5&&(
+              <button type="button" onClick={()=>fileRef.current.click()}
+                style={{padding:"9px",background:"#fff",border:"1.5px dashed #CBD5E1",borderRadius:9,fontSize:11,fontWeight:700,cursor:"pointer",color:"#64748B"}}>
+                ➕ {t.addAttachment}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <button onClick={()=>val()&&onSubmit({...form,attachments})} style={{width:"100%",padding:14,background:"linear-gradient(135deg,#0A2540,#1A4A7A)",color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:800,cursor:"pointer",boxShadow:"0 4px 16px rgba(10,37,64,0.3)",marginBottom:10}}>
+        ✈ {t.submit}
+      </button>
+    </div>
+  );
+}
+
+// ── EDIT RFI (Contractor — only while pending_supervising) ────────────────────
+function EditRFI({t,rfi,onSubmit,onBack,showToast}){
+  const [form,setForm]=useState({
+    projectNo:rfi.projectNo||"",projectName:rfi.projectName||"",
+    contractor:rfi.contractor||"",date:rfi.date||"",
+    quantity:rfi.quantity||"",location:rfi.location||"",
+    checkDate:rfi.checkDate||"",checkTime:rfi.checkTime||"",
+    disciplines:[...(rfi.disciplines||[])],requestTypes:[...(rfi.requestTypes||[])],
+    workDescription:rfi.workDescription||"",refSpec:rfi.refSpec||"",
+    initiatedBy:rfi.initiatedBy||"",
+  });
+  const [attachments,setAttachments]=useState(rfi.attachments||[]);
+  const [errs,setErrs]=useState({});
+  const fileRef=useRef(null);
+  const set=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const tog=(k,v)=>setForm(p=>({...p,[k]:p[k].includes(v)?p[k].filter(x=>x!==v):[...p[k],v]}));
+  const val=()=>{const e={};["projectNo","projectName","contractor","location","checkDate","checkTime","workDescription","initiatedBy"].forEach(f=>{if(!form[f])e[f]=t.required;});if(!form.disciplines.length)e.disciplines=t.required;if(!form.requestTypes.length)e.requestTypes=t.required;setErrs(e);return!Object.keys(e).length;};
+  const iS=(err)=>({width:"100%",padding:"10px 13px",border:`1.5px solid ${err?"#EF4444":"#E2E8F0"}`,borderRadius:9,fontSize:12.5,background:"#fff",boxSizing:"border-box",outline:"none"});
+  const fmtSize=(b)=>b<1024?b+"B":b<1048576?(b/1024).toFixed(1)+"KB":(b/1048576).toFixed(1)+"MB";
+  const fileIcon=(type)=>!type?"📎":type.includes("pdf")?"📄":type.includes("image")?"🖼️":type.includes("word")||type.includes("document")?"📝":type.includes("sheet")||type.includes("excel")?"📊":"📎";
+  const handleFiles=(e)=>{
+    const files=Array.from(e.target.files||[]);
+    if(attachments.length+files.length>5){showToast(t.maxFiles,"error");return;}
+    files.forEach(file=>{
+      if(file.size>5*1024*1024){showToast(`${file.name}: ${t.fileTooLarge}`,"error");return;}
+      const reader=new FileReader();
+      reader.onload=(ev)=>setAttachments(p=>[...p,{name:file.name,type:file.type,size:fmtSize(file.size),data:ev.target.result}]);
+      reader.readAsDataURL(file);
+    });
+    e.target.value="";
+  };
+  const removeAtt=(i)=>setAttachments(p=>p.filter((_,idx)=>idx!==i));
+
+  return(
+    <div style={{padding:"12px 14px"}}>
+      <button onClick={onBack} style={{marginBottom:13,padding:"7px 14px",background:"#fff",border:"1px solid #E2E8F0",borderRadius:8,cursor:"pointer",fontSize:12,fontWeight:700,color:"#374151"}}>
+        {t.dir==="rtl"?"→ ":"← "}{t.back}
+      </button>
+      <div style={{background:"linear-gradient(135deg,#D97706,#F59E0B)",borderRadius:15,padding:"17px",marginBottom:14,color:"#fff",textAlign:"center"}}>
+        <div style={{fontSize:9,color:"rgba(255,255,255,0.8)",letterSpacing:2,marginBottom:3}}>EDIT REQUEST · {rfi.rfiNo}</div>
+        <div style={{fontSize:15,fontWeight:900}}>✏️ {t.editRFITitle}</div>
+        <div style={{fontSize:10,color:"rgba(255,255,255,0.7)",marginTop:4}}>{t.editOnlyBeforeApproval}</div>
+      </div>
+
+      {[
+        [t.projectNo,"projectNo","text","",true],[t.projectName,"projectName","text","",true],
+        [t.contractor,"contractor","text","",true],[t.date,"date","date","",false],
+        [t.quantity,"quantity","text","",false],[t.location,"location","text","",true],
+        [t.checkDate,"checkDate","date","",true],[t.checkTime,"checkTime","time","",true],
+        [t.refSpec,"refSpec","text","",false],[t.initiatedBy,"initiatedBy","text","",true],
+      ].map(([label,key,type,ph,req])=>(
+        <div key={key} style={{marginBottom:13}}>
+          <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:5}}>{label}{req&&<span style={{color:"#EF4444"}}> *</span>}</label>
+          <input type={type} value={form[key]} onChange={e=>set(key,e.target.value)} placeholder={ph} style={iS(errs[key])}/>
+          {errs[key]&&<div style={{fontSize:10.5,color:"#EF4444",marginTop:3}}>⚠ {errs[key]}</div>}
+        </div>
+      ))}
+
+      {/* Discipline */}
+      <div style={{marginBottom:13}}>
+        <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:7}}>{t.discipline}<span style={{color:"#EF4444"}}> *</span></label>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:7}}>
+          {DISCIPLINES.map(d=>(
+            <label key={d} style={{display:"flex",alignItems:"center",gap:7,padding:"9px 11px",border:`2px solid ${form.disciplines.includes(d)?"#0A2540":"#E2E8F0"}`,borderRadius:9,cursor:"pointer",background:form.disciplines.includes(d)?"#EEF2FF":"#F8FAFC"}}>
+              <input type="checkbox" checked={form.disciplines.includes(d)} onChange={()=>tog("disciplines",d)} style={{accentColor:"#0A2540"}}/>
+              <span style={{fontSize:11.5,fontWeight:600,color:form.disciplines.includes(d)?"#0A2540":"#64748B"}}>{t.disciplines[d]}</span>
+            </label>
+          ))}
+        </div>
+        {errs.disciplines&&<div style={{fontSize:10.5,color:"#EF4444",marginTop:3}}>⚠ {errs.disciplines}</div>}
+      </div>
+
+      {/* Request type */}
+      <div style={{marginBottom:13}}>
+        <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:7}}>{t.requestType}<span style={{color:"#EF4444"}}> *</span></label>
+        <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+          {REQ_TYPES.map(r=>(
+            <label key={r} style={{display:"flex",alignItems:"center",gap:6,padding:"8px 13px",border:`2px solid ${form.requestTypes.includes(r)?"#065F46":"#E2E8F0"}`,borderRadius:9,cursor:"pointer",background:form.requestTypes.includes(r)?"#ECFDF5":"#F8FAFC"}}>
+              <input type="checkbox" checked={form.requestTypes.includes(r)} onChange={()=>tog("requestTypes",r)} style={{accentColor:"#065F46"}}/>
+              <span style={{fontSize:11.5,fontWeight:600,color:form.requestTypes.includes(r)?"#065F46":"#64748B"}}>{t.reqTypes[r]}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Work description */}
+      <div style={{marginBottom:13}}>
+        <label style={{fontSize:12,fontWeight:700,color:"#374151",display:"block",marginBottom:5}}>{t.workDesc}<span style={{color:"#EF4444"}}> *</span></label>
+        <textarea value={form.workDescription} onChange={e=>set("workDescription",e.target.value)} rows={4} style={{...iS(errs.workDescription),resize:"vertical"}} placeholder="وصف تفصيلي..."/>
+        {errs.workDescription&&<div style={{fontSize:10.5,color:"#EF4444",marginTop:3}}>⚠ {errs.workDescription}</div>}
+      </div>
+
+      {/* Attachments */}
+      <div style={{marginBottom:16}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+          <label style={{fontSize:12,fontWeight:700,color:"#374151"}}>📎 {t.attachments} <span style={{fontSize:10,color:"#94A3B8",fontWeight:400}}>({attachments.length}/5)</span></label>
+          {attachments.length<5&&<button type="button" onClick={()=>fileRef.current.click()} style={{padding:"6px 13px",background:"#EFF6FF",color:"#1A4A7A",border:"1.5px solid #BFDBFE",borderRadius:8,fontSize:11,fontWeight:700,cursor:"pointer"}}>➕ {t.addAttachment}</button>}
+        </div>
+        <input ref={fileRef} type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.bmp,.dwg,.dxf" onChange={handleFiles} style={{display:"none"}}/>
+        <div style={{fontSize:10,color:"#94A3B8",marginBottom:8,padding:"8px 10px",background:"#F8FAFC",borderRadius:7,border:"1px dashed #E2E8F0"}}>ℹ {t.attachmentHint}</div>
+        {attachments.length===0?(
+          <div onClick={()=>fileRef.current.click()} style={{border:"2px dashed #CBD5E1",borderRadius:11,padding:"20px 16px",textAlign:"center",cursor:"pointer",background:"#F8FAFC"}}>
+            <div style={{fontSize:28,marginBottom:5}}>📂</div>
+            <div style={{fontSize:12,fontWeight:700,color:"#64748B"}}>{t.addAttachment}</div>
+          </div>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:7}}>
+            {attachments.map((att,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:9,padding:"9px 12px",background:"#F8FAFC",borderRadius:9,border:"1px solid #E2E8F0"}}>
+                <span style={{fontSize:20,flexShrink:0}}>{fileIcon(att.type)}</span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11.5,fontWeight:700,color:"#1E293B",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{att.name}</div>
+                  <div style={{fontSize:10,color:"#94A3B8",marginTop:1}}>{att.size}</div>
+                </div>
+                <button onClick={()=>removeAtt(i)} style={{width:26,height:26,background:"#FEF2F2",color:"#EF4444",border:"1px solid #FECACA",borderRadius:6,cursor:"pointer",fontSize:13,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
+              </div>
+            ))}
+            {attachments.length<5&&<button type="button" onClick={()=>fileRef.current.click()} style={{padding:"9px",background:"#fff",border:"1.5px dashed #CBD5E1",borderRadius:9,fontSize:11,fontWeight:700,cursor:"pointer",color:"#64748B"}}>➕ {t.addAttachment}</button>}
+          </div>
+        )}
+      </div>
+
+      <button onClick={()=>val()&&onSubmit({...form,attachments})}
+        style={{width:"100%",padding:14,background:"linear-gradient(135deg,#D97706,#F59E0B)",color:"#fff",border:"none",borderRadius:12,fontSize:14,fontWeight:800,cursor:"pointer",boxShadow:"0 4px 16px rgba(217,119,6,0.35)",marginBottom:10}}>
+        💾 {t.dir==="ltr"?"Save Changes":"حفظ التعديلات"}
+      </button>
+    </div>
+  );
+}
+
+// ── APPROVAL MODAL ────────────────────────────────────────────────────────────
+function ApproveModal({t,rfi,onConfirm,onClose}){
+  const [dec,setDec]=useState(""); const [notes,setNotes]=useState(""); const [sig,setSig]=useState(null); const [sigErr,setSigErr]=useState(false);
+  const go=()=>{if(!dec)return;if(!sig){setSigErr(true);return;}if(dec==="approved_noted"&&!notes)return;onConfirm(rfi,dec,notes,sig);};
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
+      <div style={{background:"#fff",borderRadius:"20px 20px 0 0",width:"100%",maxWidth:520,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 -8px 40px rgba(0,0,0,0.25)"}}>
+        <div style={{background:"linear-gradient(135deg,#0A2540,#1A4A7A)",padding:"17px 20px",borderRadius:"20px 20px 0 0",color:"#fff"}}>
+          <div style={{fontSize:15,fontWeight:800}}>⚡ {t.approveAction}</div>
+          <div style={{fontSize:10.5,color:"rgba(255,255,255,0.6)",marginTop:3}}>{rfi.rfiNo} · {rfi.projectName}</div>
+        </div>
+        <div style={{padding:20}}>
+          <div style={{fontSize:12,fontWeight:700,color:"#374151",marginBottom:9}}>{t.decision} *</div>
+          <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
+            {[["approved","✅ "+t.approvedStatus,"#065F46","#D1FAE5","#6EE7B7"],
+              ["approved_noted","📝 "+t.approvedNoted,"#92400E","#FEF3C7","#FCD34D"],
+              ["rejected","❌ "+t.rejected,"#991B1B","#FEE2E2","#FCA5A5"]
+            ].map(([v,l,col,bg,bdr])=>(
+              <button key={v} type="button" onClick={()=>setDec(v)} style={{padding:"11px 15px",border:`2px solid ${dec===v?bdr:"#E5E7EB"}`,borderRadius:11,background:dec===v?bg:"#F9FAFB",color:dec===v?col:"#6B7280",cursor:"pointer",fontSize:13,fontWeight:700,textAlign:"start"}}>{l}</button>
+            ))}
+          </div>
+          <div style={{fontSize:12,fontWeight:700,color:"#374151",marginBottom:5}}>{dec==="approved_noted"?t.notesRequired+" *":t.notes}</div>
+          <textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={3} placeholder="أدخل ملاحظاتك..."
+            style={{width:"100%",padding:"9px 12px",border:`1.5px solid ${dec==="approved_noted"&&!notes?"#EF4444":"#E2E8F0"}`,borderRadius:9,fontSize:12.5,resize:"none",marginBottom:16,boxSizing:"border-box"}}/>
+          <div style={{fontSize:12,fontWeight:700,color:"#374151",marginBottom:5}}>{t.signature} * {sigErr&&!sig&&<span style={{color:"#EF4444",fontSize:10.5}}> — {t.sigRequired}</span>}</div>
+          <SigCanvas onSave={d=>{setSig(d);setSigErr(false);}} onClear={()=>setSig(null)} t={t}/>
+          <div style={{display:"flex",gap:9,marginTop:18}}>
+            <button onClick={go} disabled={!dec||(dec==="approved_noted"&&!notes)} style={{flex:1,padding:13,background:dec?"linear-gradient(135deg,#0A2540,#1A4A7A)":"#9CA3AF",color:"#fff",border:"none",borderRadius:11,fontSize:14,fontWeight:800,cursor:dec?"pointer":"not-allowed"}}>{t.confirm}</button>
+            <button onClick={onClose} style={{padding:"13px 18px",background:"#F3F4F6",border:"none",borderRadius:11,fontSize:13,cursor:"pointer",color:"#374151",fontWeight:700}}>{t.cancel}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── LOG SCREEN ────────────────────────────────────────────────────────────────
+function LogScreen({t,lang,rfis,onSel}){
+  const [filter,setFilter]=useState("all");
+  const [search,setSearch]=useState("");
+  const [exp,setExp]=useState(null);
+  const dur=(rfi)=>{if(!rfi.createdAt)return"—";const end=rfi.approvals?.head?.date||new Date().toISOString();const d=Math.floor((new Date(end)-new Date(rfi.createdAt))/86400000);const h=Math.floor(((new Date(end)-new Date(rfi.createdAt))%86400000)/3600000);return d>0?`${d} ${t.days}`:`${h} ${t.hours}`;};
+  const filtered=rfis.filter(r=>{
+    const ms=filter==="all"||(filter==="approved"&&(r.status==="approved"||r.status==="approved_noted"))||(filter==="noted"&&r.status==="approved_noted")||(filter==="rejected"&&r.status==="rejected")||(filter==="pending"&&["pending_supervising","pending_manager","pending_head"].includes(r.status));
+    const q=search.toLowerCase();
+    const mq=!q||r.rfiNo?.toLowerCase().includes(q)||r.projectName?.toLowerCase().includes(q)||r.contractor?.toLowerCase().includes(q)||r.projectNo?.toLowerCase().includes(q);
+    return ms&&mq;
+  });
+  const total=rfis.length,fa=rfis.filter(r=>r.status==="approved"||r.status==="approved_noted").length,ip=rfis.filter(r=>["pending_supervising","pending_manager","pending_head"].includes(r.status)).length,rj=rfis.filter(r=>r.status==="rejected").length;
+  const rate=total>0?Math.round((fa/total)*100):0;
+
+  const exportCSV=()=>{
+    const rows=[["رقم RFI","رقم المشروع","اسم المشروع","المقاول","التخصص","نوع الطلب","تاريخ التقديم","قرار المشرف","تاريخ المشرف","ملاحظات المشرف","قرار المدير","تاريخ المدير","ملاحظات المدير","قرار رئيس القسم","تاريخ الرئيس","ملاحظات الرئيس","الحالة النهائية","مدة الإجراء"],
+      ...filtered.map(r=>[r.rfiNo,r.projectNo,r.projectName,r.contractor,(r.disciplines||[]).map(d=>t.disciplines[d]).join(" | "),(r.requestTypes||[]).map(x=>t.reqTypes[x]).join(" | "),r.date||"",r.approvals?.supervising?.decision||"",fmtDate(r.approvals?.supervising?.date,lang),r.approvals?.supervising?.notes||"",r.approvals?.manager?.decision||"",fmtDate(r.approvals?.manager?.date,lang),r.approvals?.manager?.notes||"",r.approvals?.head?.decision||"",fmtDate(r.approvals?.head?.date,lang),r.approvals?.head?.notes||"",r.status,dur(r)])];
+    const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(csv);a.download=`PSMMC_RFI_Log_${new Date().toISOString().split("T")[0]}.csv`;a.click();
+  };
+
+  const printLog=()=>{
+    const rows=filtered.map(r=>{
+      const dcell=(d)=>!d?`<td style="color:#CBD5E1;text-align:center">—</td>`:d.decision==="approved"?`<td style="background:#D1FAE5;color:#065F46;text-align:center;font-weight:700">✓</td>`:d.decision==="approved_noted"?`<td style="background:#FEF3C7;color:#92400E;text-align:center;font-weight:700">✓*</td>`:`<td style="background:#FEE2E2;color:#991B1B;text-align:center;font-weight:700">✗</td>`;
+      const cfg=STATUS[r.status]||STATUS.draft;
+      const lbl={draft:"مسودة",pending_supervising:"انتظار المشرف",pending_manager:"انتظار المدير",pending_head:"انتظار الرئيس",approved:"معتمد",approved_noted:"معتمد بملاحظات",rejected:"مرفوض"};
+      return `<tr><td style="font-weight:700;color:#0A2540">${r.rfiNo}</td><td><div style="font-weight:600;font-size:10px">${r.projectName}</div><div style="color:#94A3B8;font-size:9px">${r.projectNo}</div></td><td style="font-size:10px">${r.contractor}</td><td style="font-size:10px">${(r.disciplines||[]).map(d=>t.disciplines[d]).join(", ")}</td><td style="font-size:10px">${r.date||"—"}</td>${dcell(r.approvals?.supervising)}${dcell(r.approvals?.manager)}${dcell(r.approvals?.head)}<td><span style="background:${cfg.bg};color:${cfg.color};padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700">${lbl[r.status]||r.status}</span></td><td style="font-size:10px;color:#64748B;text-align:center">${dur(r)}</td></tr>`;
+    }).join("");
+    const html=`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>سجل الاعتمادات</title><style>body{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;padding:18px;color:#111}h1{color:#0A2540;font-size:15px;margin-bottom:2px}h2{color:#C4A832;font-size:11px;font-weight:normal;margin-bottom:12px}.stats{display:flex;gap:14px;margin-bottom:14px}.stat{border:1px solid #E2E8F0;border-radius:7px;padding:8px 14px;text-align:center;min-width:70px}.stat .v{font-size:20px;font-weight:900;color:#0A2540}.stat .l{font-size:9px;color:#64748B;margin-top:2px}table{width:100%;border-collapse:collapse}th{background:#0A2540;color:#fff;padding:6px 7px;text-align:right;font-size:9.5px;font-weight:700}td{padding:5px 7px;border-bottom:1px solid #F1F5F9;vertical-align:middle}.foot{margin-top:14px;font-size:9px;color:#94A3B8;border-top:1px solid #E2E8F0;padding-top:7px;display:flex;justify-content:space-between}@media print{body{padding:8px}}</style></head><body>
+    <h1>مدينة الأمير سلطان الطبية العسكرية · وزارة الدفاع</h1><h2>سجل الاعتمادات — RFI Approval Log</h2>
+    <div class="stats"><div class="stat"><div class="v">${total}</div><div class="l">الإجمالي</div></div><div class="stat"><div class="v" style="color:#065F46">${fa}</div><div class="l">معتمد</div></div><div class="stat"><div class="v" style="color:#1D4ED8">${ip}</div><div class="l">جارية</div></div><div class="stat"><div class="v" style="color:#991B1B">${rj}</div><div class="l">مرفوض</div></div><div class="stat"><div class="v" style="color:#C4A832">${rate}%</div><div class="l">نسبة الاعتماد</div></div></div>
+    <table><thead><tr><th>رقم RFI</th><th>المشروع</th><th>المقاول</th><th>التخصص</th><th>التاريخ</th><th style="text-align:center">المشرف</th><th style="text-align:center">المدير</th><th style="text-align:center">الرئيس</th><th>الحالة</th><th style="text-align:center">المدة</th></tr></thead><tbody>${rows}</tbody></table>
+    <div style="margin-top:8px;font-size:9px;color:#555">✓ = معتمد &nbsp;|&nbsp; ✓* = معتمد بملاحظات &nbsp;|&nbsp; ✗ = مرفوض</div>
+    <div class="foot"><span>PSMMC · EWD-PROJECTS</span><span>طُبع في: ${new Date().toLocaleString("ar-SA")}</span></div>
+    <script>window.onload=()=>window.print()<\/script></body></html>`;
+    const w=window.open("","_blank");w.document.write(html);w.document.close();
+  };
+
+  return(
+    <div style={{padding:"12px 14px"}}>
+      <div style={{background:"linear-gradient(135deg,#0A2540,#1A4A7A)",borderRadius:15,padding:"17px",marginBottom:13,color:"#fff"}}>
+        <div style={{fontSize:9,color:"rgba(196,168,50,0.9)",letterSpacing:2,marginBottom:3}}>APPROVAL TRACKING DASHBOARD</div>
+        <div style={{fontSize:16,fontWeight:900}}>📊 {t.approvalLog}</div>
+        <div style={{fontSize:10.5,color:"rgba(255,255,255,0.55)",marginTop:3}}>{t.approvalLogSub}</div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:9,marginBottom:12}}>
+        {[{v:total,l:t.totalApprovals,c:"#1A4A7A",bg:"#EFF6FF",i:"📋"},{v:`${rate}%`,l:t.approvalRate,c:"#C4A832",bg:"#FFFBEB",i:"📈"},{v:fa,l:t.fullyApproved,c:"#065F46",bg:"#ECFDF5",i:"✅"},{v:ip,l:t.inProgress,c:"#1D4ED8",bg:"#DBEAFE",i:"⏳"}].map(s=>(
+          <div key={s.l} style={{background:s.bg,borderRadius:12,padding:"12px 14px",border:`1px solid ${s.c}22`,display:"flex",alignItems:"center",gap:10}}>
+            <div style={{fontSize:24}}>{s.i}</div>
+            <div><div style={{fontSize:21,fontWeight:900,color:s.c,lineHeight:1}}>{s.v}</div><div style={{fontSize:10,color:"#64748B",fontWeight:600,marginTop:2}}>{s.l}</div></div>
+          </div>
+        ))}
+      </div>
+      <div style={{background:"#fff",borderRadius:11,padding:"11px 14px",marginBottom:12,boxShadow:"0 1px 6px rgba(0,0,0,0.05)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
+          <span style={{fontSize:11,fontWeight:700,color:"#374151"}}>مسار الإنجاز الكلي</span>
+          <span style={{fontSize:11,fontWeight:900,color:"#065F46"}}>{rate}%</span>
+        </div>
+        <div style={{height:9,background:"#E2E8F0",borderRadius:9,overflow:"hidden"}}>
+          <div style={{height:"100%",width:`${rate}%`,background:"linear-gradient(90deg,#10B981,#059669)",borderRadius:9,transition:"width .8s ease"}}></div>
+        </div>
+        <div style={{display:"flex",gap:14,marginTop:7}}>
+          {[{c:"#10B981",l:`معتمد (${fa})`},{c:"#3B82F6",l:`جارية (${ip})`},{c:"#EF4444",l:`مرفوض (${rj})`}].map(x=>(
+            <div key={x.l} style={{display:"flex",alignItems:"center",gap:4}}>
+              <div style={{width:7,height:7,borderRadius:"50%",background:x.c}}></div>
+              <span style={{fontSize:9.5,color:"#64748B"}}>{x.l}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{background:"#fff",borderRadius:11,padding:"11px 13px",marginBottom:11,boxShadow:"0 1px 6px rgba(0,0,0,0.05)"}}>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.searchPlaceholder}
+          style={{width:"100%",padding:"8px 13px",border:"1.5px solid #E2E8F0",borderRadius:9,fontSize:12,boxSizing:"border-box",marginBottom:9,outline:"none"}}/>
+        <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:2}}>
+          {[["all",t.filterAll],["approved",t.filterApproved],["noted",t.filterNoted],["rejected",t.filterRejected],["pending",t.filterPending]].map(([k,l])=>(
+            <button key={k} onClick={()=>setFilter(k)} style={{padding:"5px 11px",borderRadius:20,border:"1.5px solid",fontSize:10,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap",background:filter===k?"#0A2540":"#F8FAFC",color:filter===k?"#fff":"#64748B",borderColor:filter===k?"#0A2540":"#E2E8F0",flexShrink:0}}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div style={{display:"flex",gap:8,marginBottom:12}}>
+        <button onClick={exportCSV} style={{flex:1,padding:"9px",background:"#ECFDF5",color:"#065F46",border:"1.5px solid #6EE7B7",borderRadius:9,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>📥 {t.exportCSV}</button>
+        <button onClick={printLog} style={{flex:1,padding:"9px",background:"#EFF6FF",color:"#1D4ED8",border:"1.5px solid #BFDBFE",borderRadius:9,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>🖨 {t.printLog}</button>
+      </div>
+      <div style={{fontSize:10.5,color:"#94A3B8",marginBottom:9}}>عرض <b style={{color:"#374151"}}>{filtered.length}</b> من {total} طلب</div>
+      {filtered.length===0?(<div style={{textAlign:"center",padding:"40px 0",color:"#94A3B8"}}><div style={{fontSize:34}}>🔍</div><div style={{marginTop:9,fontSize:13}}>{t.noRFIs}</div></div>)
+      :filtered.map(rfi=>{
+        const isExp=exp===rfi.id;
+        const sup=rfi.approvals?.supervising,mgr=rfi.approvals?.manager,hd=rfi.approvals?.head;
+        const cfg=STATUS[rfi.status]||STATUS.draft;
+        const slbl={draft:t.draft,pending_supervising:`⏳ ${t.supervisingEng}`,pending_manager:`⏳ ${t.projManager}`,pending_head:`⏳ ${t.headProjects}`,approved:`✅ ${t.approvedStatus}`,approved_noted:`📝 ${t.approvedNoted}`,rejected:`❌ ${t.rejected}`};
+        return(
+          <div key={rfi.id} style={{background:"#fff",borderRadius:13,marginBottom:9,boxShadow:"0 2px 8px rgba(0,0,0,0.06)",overflow:"hidden",border:`1px solid ${cfg.bg}`}}>
+            <div style={{padding:"11px 13px",borderRight:`4px solid ${cfg.dot}`}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:2}}>
+                    <span style={{fontSize:12.5,fontWeight:900,color:"#0A2540"}}>{rfi.rfiNo}</span>
+                    <span style={{fontSize:9,background:cfg.bg,color:cfg.color,padding:"2px 7px",borderRadius:10,fontWeight:700,whiteSpace:"nowrap"}}>{slbl[rfi.status]||rfi.status}</span>
+                  </div>
+                  <div style={{fontSize:11,color:"#374151",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{rfi.projectName}</div>
+                  <div style={{fontSize:9.5,color:"#94A3B8",marginTop:1}}>{rfi.projectNo} · {rfi.contractor}</div>
+                </div>
+                <button onClick={()=>setExp(isExp?null:rfi.id)} style={{background:"#F0F4F8",border:"none",borderRadius:7,width:28,height:28,cursor:"pointer",fontSize:12,color:"#64748B",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>{isExp?"▲":"▼"}</button>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:5}}>
+                {[{key:"supervising",a:sup,l:t.supervisDecision},{key:"manager",a:mgr,l:t.managerDecision},{key:"head",a:hd,l:t.headDecision}].map(({key,a,l})=>{
+                  const d=a?.decision;let bg="#F1F5F9",col="#CBD5E1",ic="○";
+                  if(d==="approved"){bg="#D1FAE5";col="#065F46";ic="✓";}
+                  else if(d==="approved_noted"){bg="#FEF3C7";col="#92400E";ic="✓";}
+                  else if(d==="rejected"){bg="#FEE2E2";col="#991B1B";ic="✗";}
+                  else if((key==="supervising"&&rfi.status==="pending_supervising")||(key==="manager"&&rfi.status==="pending_manager")||(key==="head"&&rfi.status==="pending_head")){bg="#DBEAFE";col="#1D4ED8";ic="⟳";}
+                  return(
+                    <div key={key} style={{background:bg,borderRadius:7,padding:"5px 7px",textAlign:"center"}}>
+                      <div style={{fontSize:13,color:col,fontWeight:900}}>{ic}</div>
+                      <div style={{fontSize:8.5,color:col,fontWeight:700,marginTop:1}}>{l}</div>
+                      {a?.date&&<div style={{fontSize:8,color:"#94A3B8"}}>{fmtDate(a.date,lang)}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {isExp&&(
+              <div style={{borderTop:"1px solid #F1F5F9",background:"#FAFBFC",padding:"13px"}}>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"5px 14px",marginBottom:11}}>
+                  {[[t.date,rfi.date||"—"],["مدة الإجراء",dur(rfi)],[t.discipline,(rfi.disciplines||[]).map(d=>t.disciplines[d]).join(", ")||"—"],[t.requestType,(rfi.requestTypes||[]).map(x=>t.reqTypes[x]).join(", ")||"—"],[t.location,rfi.location||"—"],[t.refSpec,rfi.refSpec||"—"]].map(([k,v])=>(
+                    <div key={k}><div style={{fontSize:9,color:"#94A3B8",fontWeight:600}}>{k}</div><div style={{fontSize:10.5,color:"#374151",fontWeight:600,marginTop:1}}>{v}</div></div>
+                  ))}
+                </div>
+                <div style={{fontSize:11,fontWeight:700,color:"#0A2540",marginBottom:7,display:"flex",alignItems:"center",gap:5}}>
+                  <span style={{width:3,height:13,background:"#C4A832",borderRadius:2,display:"inline-block"}}></span>تفاصيل قرارات الاعتماد
+                </div>
+                {[{key:"supervising",a:sup,label:t.supervisingEng},{key:"manager",a:mgr,label:t.projManager},{key:"head",a:hd,label:t.headProjects}].map(({key,a,label})=>{
+                  if(!a)return<div key={key} style={{display:"flex",gap:9,alignItems:"center",padding:"6px 9px",background:"#F8FAFC",borderRadius:7,marginBottom:5}}><div style={{width:7,height:7,borderRadius:"50%",background:"#CBD5E1"}}></div><span style={{fontSize:10.5,color:"#94A3B8"}}>{label}</span><span style={{fontSize:10,color:"#CBD5E1",marginRight:"auto"}}>—</span></div>;
+                  const dc=a.decision==="approved"?{bg:"#D1FAE5",c:"#065F46",lbl:"✓ "+t.approvedStatus}:a.decision==="approved_noted"?{bg:"#FEF3C7",c:"#92400E",lbl:"📝 "+t.approvedNoted}:{bg:"#FEE2E2",c:"#991B1B",lbl:"✗ "+t.rejected};
+                  return(
+                    <div key={key} style={{background:dc.bg,border:`1px solid ${dc.c}33`,borderRadius:7,padding:"7px 9px",marginBottom:5}}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:a.notes?5:0}}>
+                        <span style={{fontSize:10.5,fontWeight:800,color:"#374151"}}>{label}</span>
+                        <div style={{display:"flex",alignItems:"center",gap:7}}>
+                          {a.signature&&<img src={a.signature} style={{height:26,border:"1px solid #E2E8F0",borderRadius:4,background:"#fff"}} alt="sig"/>}
+                          <span style={{fontSize:10.5,fontWeight:700,color:dc.c}}>{dc.lbl}</span>
+                        </div>
+                      </div>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                        {a.notes?<div style={{fontSize:10,color:"#374151",background:"rgba(255,255,255,0.6)",padding:"3px 7px",borderRadius:5,flex:1,marginLeft:7}}>{a.notes}</div>:<div></div>}
+                        <div style={{fontSize:9,color:"#94A3B8",whiteSpace:"nowrap"}}>{getApproverName(a,lang)} · {fmtDate(a.date,lang)}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {rfi.workDescription&&<div style={{marginTop:9}}><div style={{fontSize:9,color:"#94A3B8",fontWeight:600,marginBottom:3}}>{t.workDesc}</div><div style={{fontSize:10.5,color:"#374151",background:"#fff",padding:"7px 9px",borderRadius:7,border:"1px solid #E2E8F0",lineHeight:1.6}}>{rfi.workDescription}</div></div>}
+                <button onClick={()=>onSel(rfi)} style={{width:"100%",marginTop:11,padding:"9px",background:"linear-gradient(135deg,#0A2540,#1A4A7A)",color:"#fff",border:"none",borderRadius:9,fontSize:12,fontWeight:700,cursor:"pointer"}}>🔍 {t.detailsBtn} — {rfi.rfiNo}</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── USERS SCREEN ──────────────────────────────────────────────────────────────
+function UsersScreen({t,users,setUsers,showToast}){
+  const [mode,setMode]=useState(null); // null | "add" | "edit"
+  const [editId,setEditId]=useState(null);
+  const [confirmDel,setConfirmDel]=useState(null);
+  const empty={username:"",password:"",name:"",nameEn:"",jobTitle:"",role:ROLES.CONTRACTOR};
+  const [form,setForm]=useState(empty);
+  const [errs,setErrs]=useState({});
+  const rl={contractor:t.contractor,supervising:t.supervisingEng,manager:t.projManager,head:t.headProjects};
+  const iS=(err)=>({width:"100%",padding:"9px 11px",border:`1.5px solid ${err?"#EF4444":"#E2E8F0"}`,borderRadius:8,fontSize:12,background:"#fff",boxSizing:"border-box",marginBottom:err?4:9,outline:"none"});
+
+  const validate=()=>{
+    const e={};
+    if(!form.name.trim())e.name=t.required;
+    if(!form.username.trim())e.username=t.required;
+    if(!form.jobTitle.trim())e.jobTitle=t.required;
+    if(mode==="add"&&!form.password.trim())e.password=t.required;
+    // check duplicate username
+    const dup=users.find(u=>u.username===form.username.trim()&&u.id!==editId);
+    if(dup)e.username="اسم المستخدم مستخدم مسبقاً";
+    setErrs(e);return!Object.keys(e).length;
+  };
+
+  const openAdd=()=>{setForm(empty);setErrs({});setEditId(null);setMode("add");};
+  const openEdit=(u)=>{setForm({username:u.username,password:"",name:u.name,nameEn:u.nameEn||"",jobTitle:u.jobTitle||"",role:u.role});setErrs({});setEditId(u.id);setMode("edit");};
+  const closeForm=()=>{setMode(null);setEditId(null);setErrs({});};
+
+  const save=()=>{
+    if(!validate())return;
+    if(mode==="add"){
+      setUsers(p=>[...p,{id:"u"+uid(),...form,name:form.name.trim(),username:form.username.trim(),jobTitle:form.jobTitle.trim(),active:true}]);
+      showToast(t.userAdded);
+    } else {
+      setUsers(p=>p.map(u=>u.id===editId?{...u,name:form.name.trim(),nameEn:form.nameEn.trim(),username:form.username.trim(),jobTitle:form.jobTitle.trim(),role:form.role,...(form.password?{password:form.password}:{})}:u));
+      showToast(t.userUpdated);
+    }
+    closeForm();
+  };
+
+  const confirmDelete=(id)=>setConfirmDel(id);
+  const doDelete=()=>{
+    setUsers(p=>p.filter(u=>u.id!==confirmDel));
+    setConfirmDel(null);
+    showToast(t.userDeleted);
+  };
+
+  const toggle=(id)=>setUsers(p=>p.map(u=>u.id===id?{...u,active:!u.active}:u));
+
+  const roleColors={contractor:{bg:"#EEF2FF",c:"#4338CA"},supervising:{bg:"#FEF3C7",c:"#B45309"},manager:{bg:"#DBEAFE",c:"#1D4ED8"},head:{bg:"#EDE9FE",c:"#6D28D9"}};
+
+  return(
+    <div style={{padding:"12px 14px"}}>
+      {/* Header */}
+      <div style={{background:"linear-gradient(135deg,#0A2540,#1A4A7A)",borderRadius:15,padding:"17px",marginBottom:14,color:"#fff",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div>
+          <div style={{fontSize:14,fontWeight:900}}>👥 {t.userMgmt}</div>
+          <div style={{fontSize:10,color:"rgba(255,255,255,0.5)",marginTop:2}}>{users.length} مستخدمين مسجلين</div>
+        </div>
+        <button onClick={openAdd} style={{padding:"8px 13px",background:"rgba(196,168,50,0.9)",color:"#0A2540",border:"none",borderRadius:8,fontSize:11.5,fontWeight:800,cursor:"pointer"}}>+ {t.addUser}</button>
+      </div>
+
+      {/* Add / Edit Form */}
+      {(mode==="add"||mode==="edit")&&(
+        <div style={{background:"#fff",borderRadius:13,padding:16,marginBottom:14,boxShadow:"0 4px 16px rgba(0,0,0,0.1)",border:"1.5px solid #E2E8F0"}}>
+          {/* Form header */}
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,paddingBottom:10,borderBottom:"1px solid #F1F5F9"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <div style={{width:28,height:28,background:mode==="add"?"#ECFDF5":"#EFF6FF",borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>
+                {mode==="add"?"➕":"✏️"}
+              </div>
+              <span style={{fontSize:13,fontWeight:800,color:"#0A2540"}}>{mode==="add"?t.addUser:t.editUserTitle}</span>
+            </div>
+            <button onClick={closeForm} style={{background:"#F1F5F9",border:"none",borderRadius:6,width:26,height:26,cursor:"pointer",fontSize:14,color:"#64748B",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
+          </div>
+
+          {/* Name Arabic */}
+          <label style={{fontSize:11,fontWeight:700,color:"#374151",display:"block",marginBottom:4}}>الاسم الكامل (عربي) <span style={{color:"#EF4444"}}>*</span></label>
+          <input value={form.name} onChange={e=>setForm(p=>({...p,name:e.target.value}))} style={iS(errs.name)} placeholder="م. أحمد محمد"/>
+          {errs.name&&<div style={{fontSize:10,color:"#EF4444",marginBottom:7}}>⚠ {errs.name}</div>}
+
+          {/* Name English */}
+          <label style={{fontSize:11,fontWeight:700,color:"#374151",display:"block",marginBottom:4}}>Full Name (English)</label>
+          <input value={form.nameEn} onChange={e=>setForm(p=>({...p,nameEn:e.target.value}))} style={iS(false)} placeholder="Eng. Ahmed Mohammed"/>
+
+          {/* Job Title */}
+          <label style={{fontSize:11,fontWeight:700,color:"#374151",display:"block",marginBottom:4}}>{t.jobTitle} <span style={{color:"#EF4444"}}>*</span></label>
+          <input value={form.jobTitle} onChange={e=>setForm(p=>({...p,jobTitle:e.target.value}))} style={iS(errs.jobTitle)} placeholder="مهندس مشرف / مدير مشاريع..."/>
+          {errs.jobTitle&&<div style={{fontSize:10,color:"#EF4444",marginBottom:7}}>⚠ {errs.jobTitle}</div>}
+
+          {/* Username */}
+          <label style={{fontSize:11,fontWeight:700,color:"#374151",display:"block",marginBottom:4}}>{t.username} <span style={{color:"#EF4444"}}>*</span></label>
+          <input value={form.username} onChange={e=>setForm(p=>({...p,username:e.target.value}))} style={iS(errs.username)} placeholder="user123" autoComplete="off"/>
+          {errs.username&&<div style={{fontSize:10,color:"#EF4444",marginBottom:7}}>⚠ {errs.username}</div>}
+
+          {/* Password */}
+          <label style={{fontSize:11,fontWeight:700,color:"#374151",display:"block",marginBottom:4}}>
+            {t.password} {mode==="add"&&<span style={{color:"#EF4444"}}>*</span>}
+            {mode==="edit"&&<span style={{fontSize:10,color:"#94A3B8",fontWeight:400}}> (اتركه فارغاً للإبقاء على الحالي)</span>}
+          </label>
+          <input type="password" value={form.password} onChange={e=>setForm(p=>({...p,password:e.target.value}))} style={iS(errs.password)} placeholder={mode==="edit"?"••••••••  (لا تغيير)":"••••••••"} autoComplete="new-password"/>
+          {errs.password&&<div style={{fontSize:10,color:"#EF4444",marginBottom:7}}>⚠ {errs.password}</div>}
+
+          {/* Role */}
+          <label style={{fontSize:11,fontWeight:700,color:"#374151",display:"block",marginBottom:4}}>{t.role} <span style={{color:"#EF4444"}}>*</span></label>
+          <select value={form.role} onChange={e=>setForm(p=>({...p,role:e.target.value}))} style={{...iS(false),appearance:"auto"}}>
+            {Object.entries(rl).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+          </select>
+
+          {/* Actions */}
+          <div style={{display:"flex",gap:8,marginTop:4}}>
+            <button onClick={save} style={{flex:1,padding:"11px",background:"linear-gradient(135deg,#0A2540,#1A4A7A)",color:"#fff",border:"none",borderRadius:9,fontWeight:800,cursor:"pointer",fontSize:13}}>
+              {mode==="add"?"➕ حفظ المستخدم":"💾 حفظ التعديلات"}
+            </button>
+            <button onClick={closeForm} style={{padding:"11px 16px",background:"#F3F4F6",border:"none",borderRadius:9,cursor:"pointer",fontSize:13,fontWeight:700,color:"#374151"}}>إلغاء</button>
+          </div>
+        </div>
+      )}
+
+      {/* Users List */}
+      {users.map(u=>{
+        const rc=roleColors[u.role]||{bg:"#F3F4F6",c:"#6B7280"};
+        return(
+          <div key={u.id} style={{background:"#fff",borderRadius:12,padding:"13px 14px",marginBottom:9,boxShadow:"0 2px 8px rgba(0,0,0,0.06)",border:"1px solid #F1F5F9",transition:"box-shadow .2s"}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8}}>
+              {/* Avatar + Info */}
+              <div style={{display:"flex",gap:11,alignItems:"flex-start",flex:1,minWidth:0}}>
+                <div style={{width:40,height:40,borderRadius:10,background:`linear-gradient(135deg,${rc.c}22,${rc.c}44)`,border:`1.5px solid ${rc.c}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>
+                  {u.role==="head"?"👑":u.role==="manager"?"📋":u.role==="supervising"?"🔧":"🏗️"}
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:13,fontWeight:800,color:"#0A2540",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.name}</div>
+                  {u.jobTitle&&<div style={{fontSize:10.5,color:"#64748B",marginTop:1,fontWeight:600}}>{u.jobTitle}</div>}
+                  <div style={{display:"flex",alignItems:"center",gap:6,marginTop:4,flexWrap:"wrap"}}>
+                    <span style={{fontSize:9.5,color:"#94A3B8"}}>@{u.username}</span>
+                    <span style={{background:rc.bg,color:rc.c,padding:"1px 7px",borderRadius:6,fontSize:9.5,fontWeight:700}}>{rl[u.role]}</span>
+                    <span style={{background:u.active?"#D1FAE5":"#FEE2E2",color:u.active?"#065F46":"#991B1B",padding:"1px 7px",borderRadius:6,fontSize:9.5,fontWeight:700}}>{u.active?"● نشط":"● موقوف"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div style={{display:"flex",flexDirection:"column",gap:5,flexShrink:0}}>
+                <button onClick={()=>openEdit(u)} style={{padding:"5px 10px",background:"#EFF6FF",color:"#1A4A7A",border:"1px solid #BFDBFE",borderRadius:7,fontSize:10.5,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>✏️ {t.editUser}</button>
+                <div style={{display:"flex",gap:5}}>
+                  <button onClick={()=>toggle(u.id)} style={{flex:1,padding:"4px 7px",background:u.active?"#FEF3C7":"#ECFDF5",color:u.active?"#92400E":"#065F46",border:`1px solid ${u.active?"#FCD34D":"#6EE7B7"}`,borderRadius:7,fontSize:9.5,fontWeight:700,cursor:"pointer"}}>
+                    {u.active?"⏸ إيقاف":"▶ تفعيل"}
+                  </button>
+                  {u.id!=="u1"&&(
+                    <button onClick={()=>confirmDelete(u.id)} style={{padding:"4px 8px",background:"#FEF2F2",color:"#EF4444",border:"1px solid #FECACA",borderRadius:7,fontSize:10,fontWeight:700,cursor:"pointer"}}>🗑</button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Delete Confirm Modal */}
+      {confirmDel&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+          <div style={{background:"#fff",borderRadius:16,width:"100%",maxWidth:340,padding:24,boxShadow:"0 20px 60px rgba(0,0,0,0.3)"}}>
+            <div style={{textAlign:"center",marginBottom:16}}>
+              <div style={{fontSize:36,marginBottom:8}}>🗑️</div>
+              <div style={{fontSize:14,fontWeight:800,color:"#0A2540",marginBottom:6}}>{t.confirmDelete}</div>
+              <div style={{fontSize:12,color:"#64748B"}}>
+                {users.find(u=>u.id===confirmDel)?.name}
+              </div>
+            </div>
+            <div style={{background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:8,padding:"10px 12px",marginBottom:16,fontSize:11,color:"#991B1B"}}>
+              ⚠ سيتم حذف المستخدم نهائياً ولا يمكن التراجع عن هذا الإجراء
+            </div>
+            <div style={{display:"flex",gap:9}}>
+              <button onClick={doDelete} style={{flex:1,padding:"11px",background:"#EF4444",color:"#fff",border:"none",borderRadius:10,fontWeight:800,cursor:"pointer",fontSize:13}}>تأكيد الحذف</button>
+              <button onClick={()=>setConfirmDel(null)} style={{flex:1,padding:"11px",background:"#F3F4F6",border:"none",borderRadius:10,fontWeight:700,cursor:"pointer",fontSize:13,color:"#374151"}}>إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
